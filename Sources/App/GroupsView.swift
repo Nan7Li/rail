@@ -149,7 +149,7 @@ private struct NodeTile: View {
     var body: some View {
         let info = store.snapshot.nodes[name]
         VStack(alignment: .leading, spacing: 6) {
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(chosen ? color : Style.text).lineLimit(1)
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(chosen ? Style.word(color) : Style.text).lineLimit(1)
             HStack(spacing: 4) {
                 Text(info?.now ?? info?.type ?? "").font(.caption2).foregroundStyle(Style.quiet).lineLimit(1)
                 Spacer(minLength: 0)
@@ -170,6 +170,8 @@ private struct NodePicker: View {
     let color: Color
     let close: () -> Void
     @State private var changed = 0
+    /// How tall the nodes are, so that a small group gets a small card. Two to a row is a first guess.
+    @State private var height: CGFloat?
 
     var body: some View {
         let testable = store.snapshot.testable(in: group)
@@ -192,8 +194,10 @@ private struct NodePicker: View {
                             .buttonStyle(.plain).disabled(!group.isSelectable)
                     }
                 }
+                .background { GeometryReader { box in Color.clear.onChange(of: box.size.height, initial: true) { _, new in height = new } } }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: height ?? CGFloat((names.count + 1) / 2) * 74)
         }
         .padding(16)
         .background(Style.card, in: .rect(cornerRadius: 26))

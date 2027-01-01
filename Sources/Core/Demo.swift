@@ -125,7 +125,7 @@ actor Demo: Controlling {
     nonisolated func traffic() -> AsyncThrowingStream<Traffic, Error> {
         every { tick in Self.wave(tick + Store.samples) } before: { (0..<Store.samples).map(Self.wave) }
     }
-    nonisolated func memory() -> AsyncThrowingStream<Memory, Error> { every { _ in Memory(inuse: 75_900_000) } }
+    nonisolated func memory() -> AsyncThrowingStream<Memory, Error> { every { Memory(inuse: 9_300_000 + $0 % 7 * 90_000) } }
     nonisolated func connections(every seconds: Int) -> AsyncThrowingStream<ConnectionSnapshot, Error> {
         let hosts: [(String, String, [String], String, String)] = [
             ("www.youtube.com", "Safari", ["日本 01", "流媒體"], "RuleSet", "streaming"), ("rr3---sn-i3b.googlevideo.com", "Safari", ["日本 01", "流媒體"], "RuleSet", "streaming"),

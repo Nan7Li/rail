@@ -7,17 +7,21 @@ enum Style {
     static let tile = pair(0xf3f2f0, 0x28282d)
     static let text = pair(0x1a1a1c, 0xf5f4f2)
     static let quiet = pair(0x6b6964, 0xa09e99)
+    /// For words and small signs; `fill` is the brighter one for areas and lines.
     static let accent = pair(0xb5472a, 0xf0997b)
+    static let fill = pair(0xe0704c, 0xf0997b)
     static let good = pair(0x1f7a4d, 0x5dcaa5)
     static let slow = pair(0x96590a, 0xf2b45c)
     static let bad = pair(0xb3303a, 0xf08a8f)
 
     /// Every group is a line with its own colour, like on a transit map.
     private static let lines = [
-        accent, pair(0x5b4bc4, 0xafa9ec), pair(0x0b6fa8, 0x85b7eb), pair(0x1f7a4d, 0x5dcaa5),
+        fill, pair(0x5b4bc4, 0xafa9ec), pair(0x0b6fa8, 0x85b7eb), pair(0x1f7a4d, 0x5dcaa5),
         pair(0xa8366f, 0xed93b1), pair(0x87600c, 0xfac775), pair(0x0f6e6e, 0x6fd0cf), pair(0x7a4a1e, 0xd8a878),
     ]
     static func line(_ index: Int) -> Color { lines[index % lines.count] }
+    /// The same colour, dark enough for small text.
+    static func word(_ color: Color) -> Color { color == fill ? accent : color }
 
     static func color(_ delay: Delay) -> Color {
         switch delay.tier {

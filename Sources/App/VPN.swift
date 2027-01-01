@@ -58,10 +58,10 @@ final class VPN {
         settings.serverAddress = "Rail"
         settings.providerConfiguration = ["port": server.port, "secret": server.secret, "routes": try JSONEncoder().encode(routes)]
         settings.includeAllNetworks = routes.system
-        settings.excludeLocalNetworks = true
-        // Push messages and calls keep the way that Apple gives them.
-        settings.excludeAPNs = true
-        settings.excludeCellularServices = true
+        settings.excludeLocalNetworks = !routes.local
+        // Push messages and calls keep the way that Apple gives them, unless the user wants them here too.
+        settings.excludeAPNs = !routes.push
+        settings.excludeCellularServices = !routes.cellular
         manager.protocolConfiguration = settings
         manager.localizedDescription = "Rail"
         manager.isEnabled = true

@@ -119,7 +119,11 @@ final class Session {
             if (try? await store.api.isLoaded()) != nil { return }
             try await Task.sleep(for: .milliseconds(250))
         }
-        _ = try await store.api.isLoaded()
+        do { _ = try await store.api.isLoaded() } catch {
+            // In this mode some versions of iOS keep an app away from its own VPN extension.
+            if settings.routes?.system == true { throw EngineError(message: L("連不上內核。請到「路由系統服務」關閉「包含所有網絡」，再試一次。")) }
+            throw error
+        }
     }
 
     private func compile() async throws -> (String, Date) {

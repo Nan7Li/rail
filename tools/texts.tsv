@@ -1,77 +1,91 @@
-未測速	未测速	Not tested
-規則	规则	Rules
-全局	全局	Global
-直連	直连	Direct
-代理	代理	Proxies
-攔截	拦截	Reject
-斷開	断开	Close
-連線	连接	Connections
-下載	下载	Download
-上傳	上传	Upload
-概覽	概览	Overview
-測速全部	测速全部	Test all
-內核	内核	Core
-{0} 個節點	{0} 个节点	{0} nodes
-更多	更多	More
-操作沒有成功	操作没有成功	That didn't work
-好	好	OK
-取消	取消	Cancel
-連接	连接	Connect
-刪除	删除	Delete
-外觀	外观	Appearance
-名稱	名称	Name
-測速本組	测速本组	Test group
-測速	测速	Test
-跟隨系統	跟随系统	System
-淺色	浅色	Light
-深色	深色	Dark
-連線中斷	连接中断	Connection lost
-VPN 沒有啟動成功：{0}	VPN 没有启动成功：{0}	The VPN did not start: {0}
-下載訂閱失敗：{0}	下载订阅失败：{0}	Could not download the subscription: {0}
-儲存	保存	Save
-內容不是 Clash／Mihomo 配置，也不是節點連結	内容不是 Clash／Mihomo 配置，也不是节点链接	This is neither a Clash/Mihomo configuration nor node links
-內核地址不對	内核地址不对	The core's address is wrong
-內核拒絕了這個 App，請斷開後重新連接	内核拒绝了这个 App，请断开后重新连接	The core refused this app. Disconnect and connect again.
-內核拒絕了這個操作（{0}）{1}	内核拒绝了这个操作（{0}）{1}	The core refused this ({0}) {1}
-內核的回應看不懂	内核的回应看不懂	The core's answer could not be read
-安裝包裡沒有 VPN 擴充功能。簽名時請保留 PlugIns，不要移除擴充功能。	安装包里没有 VPN 扩展。签名时请保留 PlugIns，不要移除扩展。	The VPN extension is missing. Keep PlugIns when signing and do not remove extensions.
-已連接	已连接	Connected
-新增	添加	Add
-更新	更新	Update
-未連接	未连接	Not connected
-本地配置	本地配置	Local profile
-系統不允許建立 VPN：{0}。如果你剛才按了允許，多半是簽名憑證沒有 Network Extension 權限，要換支援 VPN 的憑證重新簽名。	系统不允许建立 VPN：{0}。如果你刚才按了允许，多半是签名证书没有 Network Extension 权限，要换支持 VPN 的证书重新签名。	The system did not allow the VPN: {0}. If you tapped Allow, the signing certificate probably lacks the Network Extension permission. Sign again with one that supports VPN.
-系統沒有說明原因	系统没有说明原因	The system gave no reason
-處理超過 10 秒，可能是腳本沒有結束	处理超过 10 秒，可能是脚本没有结束	This took more than 10 seconds. The script may never end.
-訂閱	订阅	Subscription
-訂閱伺服器回應 {0}	订阅服务器回应 {0}	The subscription server answered {0}
-訂閱內容超過 12 MB	订阅内容超过 12 MB	The subscription is larger than 12 MB
-訂閱網址格式不對	订阅网址格式不对	The subscription URL is not valid
-連不到內核：{0}	连不到内核：{0}	Cannot reach the core: {0}
-還沒有選擇配置	还没有选择配置	No profile selected
-配置	配置	Profiles
-示範模式	演示模式	Demo mode
-裡面沒有節點	里面没有节点	There are no nodes in it
-組合配置	组合配置	Composed profile
-新增節點	添加节点	Add nodes
-節點	节点	Nodes
-中國大陸 IP	中国大陆 IP	Mainland China IPs
-中國大陸網站	中国大陆网站	Mainland China sites
-代理組	代理组	Proxy group
-廣告	广告	Advertising
-斷開 VPN	断开 VPN	Disconnect VPN
-模式	模式	Mode
-私有網絡	私有网络	Private networks
-網站	网站	Sites
+先開啟 HTTPS 解密並安裝證書，才能看到內容。	先开启 HTTPS 解密并安装证书，才能看到内容。	Turn on HTTPS decryption and install the certificate to see contents.
+先到概覽連接 VPN。	先到概览连接 VPN。	Connect the VPN on the overview first.
+還沒有抓到請求。打開要看的網站或 App 試試。	还没有抓到请求。打开要看的网站或 App 试试。	No requests yet. Open the site or app you want to see.
+沒有符合的請求	没有符合的请求	No matching requests
+抓到的內容可能有密碼，只留在這部手機的記憶體，斷開 VPN 後就會消失。	抓到的内容可能有密码，只留在这部手机的内存，断开 VPN 后就会消失。	Captured contents may include passwords. They stay in this phone's memory and are gone when the VPN disconnects.
+抓包	抓包	Capture
+搜尋網址、方法或狀態碼	搜索网址、方法或状态码	Search address, method or status
+發送請求	发送请求	Send a request
+停止	停止	Stop
+開始	开始	Start
+已修改	已修改	Changed
+狀態	状态	Status
+經過	经过	Through
+修改	修改	Change
+內容	内容	Body
 請求	请求	Request
-這不是 Rail 的備份檔	这不是 Rail 的备份文件	This is not a backup from Rail
-連接 VPN	连接 VPN	Connect VPN
+回應	响应	Response
+標頭	标头	Headers
+複製	复制	Copy
+這是二進位內容，不能顯示。	这是二进制内容，不能显示。	Binary content cannot be shown.
+內容太長，只顯示開頭。	内容太长，只显示开头。	Too long; only the beginning is shown.
+複製網址	复制网址	Copy address
+複製為 cURL	复制为 cURL	Copy as cURL
+編輯後重新發送	编辑后重新发送	Edit and send again
+更多操作	更多操作	More actions
+方法	方法	Method
 關閉	关闭	Off
-內核沒有回應	内核没有响应	The core did not answer
+發送	发送	Send
+伺服器回應 {0}。抓包開啟時，可以在列表看到內容。	服务器响应 {0}。抓包开启时，可以在列表看到内容。	The server answered {0}. While capturing, its contents appear in the list.
+HTTPS 解密	HTTPS 解密	HTTPS decryption
+抓包、模組和腳本都靠它讀取內容。銀行等 App 會檢查證書，解密時可能連不上，請只解密需要的網站。	抓包、模块和脚本都靠它读取内容。银行等 App 会检查证书，解密时可能连不上，请只解密需要的网站。	Capture, modules and scripts need it to read contents. Banking and similar apps check certificates and may fail, so decrypt only the sites you need.
+先連接 VPN，再按下面的按鈕，在 Safari 允許下載描述檔。	先连接 VPN，再按下面的按钮，在 Safari 允许下载描述文件。	Connect the VPN, tap the button below, and allow the profile download in Safari.
+打開「設定」→「一般」→「VPN 與裝置管理」，安裝剛下載的證書。	打开“设置”→“通用”→“VPN 与设备管理”，安装刚下载的证书。	Open Settings → General → VPN & Device Management and install the certificate.
+到「設定」→「一般」→「關於本機」→「憑證信任設定」，打開它的開關。	到“设置”→“通用”→“关于本机”→“证书信任设置”，打开它的开关。	In Settings → General → About → Certificate Trust Settings, turn it on.
+下載證書	下载证书	Download certificate
+證書	证书	Certificate
+證書是這部手機自己產生的，私鑰不會離開手機。不再使用時，建議到「VPN 與裝置管理」移除它。	证书是这部手机自己生成的，私钥不会离开手机。不再使用时，建议到“VPN 与设备管理”移除它。	This phone made the certificate, and its key never leaves it. Remove it in VPN & Device Management when you no longer need it.
+範圍	范围	Scope
+只解密這些網站	只解密这些网站	Only these sites
+全部 HTTPS	全部 HTTPS	All HTTPS
+主機名	主机名	Host names
+不解密的主機名	不解密的主机名	Host names to leave alone
+要解密的主機名	要解密的主机名	Host names to decrypt
+一行一個。example.com 只含它自己，*.example.com 包含子域名。模組需要的主機名會自動加入。	一行一个。example.com 只含它自己，*.example.com 包含子域名。模块需要的主机名会自动加入。	One per line. example.com is only itself; *.example.com covers subdomains. Hosts that modules need are added automatically.
+阻擋 QUIC	阻挡 QUIC	Block QUIC
+QUIC 無法解密，阻擋後 App 會改用可以解密的連線。	QUIC 无法解密，阻挡后 App 会改用可以解密的连接。	QUIC cannot be decrypted. When it is blocked, apps fall back to connections that can.
+儲存	保存	Save
+模組要開啟 HTTPS 解密才會生效。	模块要开启 HTTPS 解密才会生效。	Modules work only with HTTPS decryption on.
+本地模組	本地模块	Local module
+{0} 個腳本下載失敗	{0} 个脚本下载失败	{0} scripts failed to download
+刪除	删除	Delete
+還沒有模組	还没有模块	No modules yet
+支援 Surge 模組、Loon 插件、Quantumult X 重寫和 Stash 覆寫。模組可以讀取和修改解密的內容，只加入你信任的來源。	支持 Surge 模块、Loon 插件、Quantumult X 重写和 Stash 覆写。模块可以读取和修改解密的内容，只加入你信任的来源。	Supports Surge modules, Loon plugins, Quantumult X rewrites and Stash overrides. Modules can read and change decrypted contents, so add only sources you trust.
+模組	模块	Modules
+更新全部	更新全部	Update all
+新增模組	添加模块	Add module
+這些模組更新失敗：{0}	这些模块更新失败：{0}	These modules could not be updated: {0}
+網址格式不對	网址格式不对	The address is not valid
+下載失敗，請稍後再試	下载失败，请稍后再试	The download failed. Try again later.
+這個網址是網頁，不是模組	这个网址是网页，不是模块	This address is a web page, not a module
+從網址	从网址	From an address
+模組內容	模块内容	Module text
+或貼上內容	或粘贴内容	Or paste the text
+取消	取消	Cancel
+新增	添加	Add
+名稱	名称	Name
+作者	作者	Author
+更新時間	更新时间	Updated
+連接 VPN 後可以檢查模組和修改參數。	连接 VPN 后可以检查模块和修改参数。	Connect the VPN to check the module and change its arguments.
+參數	参数	Arguments
+不能使用的部分	不能使用的部分	Parts that do not work
+略過的行	略过的行	Skipped lines
+等待 DNS 查詢…	等待 DNS 查询…	Waiting for DNS queries…
+沒有符合的記錄	没有符合的记录	No matching records
+快取	缓存	Cached
+複製域名	复制域名	Copy domain
+複製結果	复制结果	Copy answers
+DNS 記錄	DNS 记录	DNS log
+搜尋域名或結果	搜索域名或结果	Search domains or answers
+繼續	继续	Resume
+暫停	暂停	Pause
+清空	清空	Clear
 服務	服务	Services
 地區	地区	Regions
 全部節點	全部节点	All nodes
 分類	分类	Category
+代理	代理	Proxies
+測速全部	测速全部	Test all
 停止測速	停止测速	Stop testing
 現在是直連模式	现在是直连模式	Direct mode is on
 所有連線都不經過節點。	所有连接都不经过节点。	No connection goes through a node.
@@ -79,13 +93,38 @@ VPN 沒有啟動成功：{0}	VPN 没有启动成功：{0}	The VPN did not start:
 連接後會在這裡顯示。	连接后会在这里显示。	They appear here once you connect.
 這個分類沒有代理組	这个分类没有代理组	No groups in this category
 搜尋節點	搜索节点	Search nodes
-用虛構的資料試用介面，不會連接 VPN。	用虚构的数据试用界面，不会连接 VPN。	Try the app with made-up data. The VPN stays off.
-內核是 Concord，以 GPL-3.0 授權。	内核是 Concord，以 GPL-3.0 授权。	The core is Concord, licensed under GPL-3.0.
-搜尋請求	搜索请求	Search requests
-請求詳情	请求详情	Request details
-中斷連線	中断连接	Close connection
-其他所有流量	其他所有流量	Everything else
-搜尋規則	搜索规则	Search rules
+測速	测速	Test
+{0} 個節點	{0} 个节点	{0} nodes
+直連	直连	Direct
+攔截	拦截	Reject
+測速本組	测速本组	Test group
+網站	网站	Sites
+規則	规则	Rules
+全局	全局	Global
+概覽	概览	Overview
+配置	配置	Profiles
+更多	更多	More
+操作沒有成功	操作没有成功	That didn't work
+好	好	OK
+日誌	日志	Logs
+網絡測試	网络测试	Network test
+分流探測	分流探测	Route probe
+網絡診斷	网络诊断	Network diagnostics
+規則集	规则集	Rule sets
+自動切換	自动切换	Automation
+網絡設定	网络设置	Network settings
+VPN 路由	VPN 路由	VPN routing
+地理資料庫	地理数据库	Geo data
+備份與還原	备份与还原	Back up and restore
+自動連接	自动连接	Connect automatically
+允許區域網連接	允许局域网连接	Allow LAN
+工具	工具	Tools
+外觀	外观	Appearance
+測速網址	测速网址	Test URL
+示範模式	演示模式	Demo mode
+版本	版本	Version
+內核	内核	Core
+關於	关于	About
 伺服器	服务器	Server
 地址	地址	Address
 埠號	端口	Port
@@ -116,21 +155,265 @@ TLS 指紋	TLS 指纹	TLS fingerprint
 無	无	None
 從連結填寫	从链接填写	Fill in from a link
 先複製節點連結，再按貼上，表單會自動填好。	先复制节点链接，再按粘贴，表单会自动填好。	Copy a node link, then tap Paste to fill in the form.
+新增節點	添加节点	Add nodes
 編輯節點	编辑节点	Edit node
 請選擇	请选择	Choose
 預設	默认	Default
 必填	必填	Required
 選填	选填	Optional
+裡面沒有節點	里面没有节点	There are no nodes in it
 內核記憶體	内核内存	Core memory
+斷開	断开	Close
+連接	连接	Connect
+模式	模式	Mode
 處理中	处理中	Working
+未連接	未连接	Not connected
+內核沒有回應	内核没有响应	The core did not answer
+已連接	已连接	Connected
 畫面上的資料不是真的	画面上的数据不是真的	The data shown is made up
 先到「配置」加入訂閱	先到“配置”添加订阅	Add a subscription under Profiles first
 目前路線	当前路线	Current route
+下載	下载	Download
+上傳	上传	Upload
+點右上角的加號，貼上節點連結	点右上角的加号，粘贴节点链接	Tap + at the top right to paste node links
+手動節點	手动节点	Added by hand
+節點池	节点池	Node pool
+搜尋節點或協議	搜索节点或协议	Search nodes or protocols
+用 {0} 個節點組合配置	用 {0} 个节点组合配置	Compose a profile from {0} nodes
+節點內容	节点内容	Nodes
+可以貼節點連結，一行一個，或 Mihomo 的節點 YAML。同名的節點會被取代。	可以粘贴节点链接，一行一个，或 Mihomo 的节点 YAML。同名的节点会被替换。	Paste node links, one per line, or Mihomo node YAML. A node with the same name is replaced.
+配置名稱	配置名称	Profile name
+中國大陸直連，其他走代理	中国大陆直连，其他走代理	Mainland China direct, the rest proxied
+全部走代理	全部走代理	Proxy everything
+先經過	先经过	Through
+不經過其他節點	不经过其他节点	No other node
+節點	节点	Nodes
+「先經過」會把兩個節點串起來：流量先到前面的節點，再從這個節點出去。	“先经过”会把两个节点串起来：流量先到前面的节点，再从这个节点出去。	“Through” chains two nodes: traffic enters the first one and leaves from this one.
+組合配置	组合配置	Composed profile
+立即更新	立即更新	Update now
+訂閱連結	订阅链接	Subscription URL
+每 {0} 小時更新一次，在打開 App 時進行。	每 {0} 小时更新一次，在打开 App 时进行。	Updated every {0} hours, when the app is opened.
+修改組合	修改组合	Change the composition
+覆寫與腳本	覆写与脚本	Overrides and script
+原始內容	原始内容	Source
+最終配置	最终配置	Final configuration
+沒有固定的分流	没有固定的分流	No pinned routes
+固定分流	固定分流	Pinned routes
+在連線詳情裡可以把一個網站固定到指定出口，優先於其他規則。左滑刪除。	在连接详情里可以把一个网站固定到指定出口，优先于其他规则。左滑删除。	Pin a site to an exit from a connection's details. Pins come before all rules. Swipe left to delete.
+啟用覆寫	启用覆写	Use overrides
+覆寫內容	覆写内容	Overrides
+覆寫（YAML）	覆写（YAML）	Overrides (YAML)
+直接寫要改的欄位，或用桌面版 Verge 的 version: 1 步驟格式。prepend-rules 加在最前面，append-rules 加在 MATCH 之前。	直接写要改的字段，或用桌面版 Verge 的 version: 1 步骤格式。prepend-rules 加在最前面，append-rules 加在 MATCH 之前。	Write the fields to change, or use desktop Verge's version: 1 steps. prepend-rules go first, append-rules go before MATCH.
+啟用腳本	启用脚本	Use script
+腳本內容	脚本内容	Script
+腳本（JavaScript）	脚本（JavaScript）	Script (JavaScript)
+檢查	检查	Check
+可以使用：{0} 個節點，{1} 個代理組，{2} 條規則	可以使用：{0} 个节点，{1} 个代理组，{2} 条规则	Works: {0} nodes, {1} groups, {2} rules
+訂閱	订阅	Subscription
 還沒有訂閱，按右上角的加號加入。	还没有订阅，点右上角的加号添加。	No subscriptions yet. Tap the plus to add one.
 用這些節點建立配置	用这些节点创建配置	Make a profile from these nodes
 我的節點	我的节点	My nodes
+全局覆寫	全局覆写	Global overrides
+刪除這個配置？	删除这个配置？	Delete this profile?
+「{0}」的覆寫和腳本也會一起刪除。	“{0}”的覆写和脚本也会一起删除。	The overrides and script of “{0}” are deleted too.
 新增訂閱	添加订阅	Add subscription
-{0} 個節點 · {1} 更新	{0} 个节点 · {1}更新	{0} nodes · updated {1}
+編輯	编辑	Edit
+更新	更新	Update
 名稱（選填）	名称（选填）	Name (optional)
 訂閱連結、節點連結或配置內容	订阅链接、节点链接或配置内容	Subscription link, node links or a configuration
+配置已加入，但有 {0} 個節點連結看不懂，已略過。	配置已添加，但有 {0} 个节点链接看不懂，已跳过。	The profile was added, but {0} links could not be read and were skipped.
+還沒有選擇配置	还没有选择配置	No profile selected
+流量	流量	Traffic
+排序	排序	Sort
+出口	出口	Outbound
+全部	全部	All
+清空記錄	清空记录	Clear closed
+正在進行的下載和通話會中斷。	正在进行的下载和通话会中断。	Downloads and calls in progress will be interrupted.
+代理組	代理组	Proxy group
+目標 IP	目标 IP	Target IP
+開始時間	开始时间	Started
+中斷連線	中断连接	Close connection
+請求詳情	请求详情	Request details
+完成	完成	Done
+規則 {0}	规则 {0}	Rules {0}
+規則集 {0}	规则集 {0}	Rule sets {0}
+搜尋規則	搜索规则	Search rules
+全部更新	全部更新	Update all
+其他所有流量	其他所有流量	Everything else
+複製規則	复制规则	Copy rule
+連接後才能讀到規則。	连接后才能读到规则。	Rules are available after connecting.
+{0} 條	{0} 条	{0} rules
+更新 {0}	更新 {0}	Update {0}
+沒有規則集	没有规则集	No rule sets
+接收級別	接收级别	Log level
+分享日誌	分享日志	Share logs
+清空日誌	清空日志	Clear logs
+更改在下次連接 VPN 時生效。	更改在下次连接 VPN 时生效。	Changes take effect the next time the VPN connects.
+不作為默認路由	不作为默认路由	Not the default route
+用兩段較小的路由代替默認路由，流量仍然全部經過 Rail。有些 App 用默認路由判斷有沒有開 VPN。	用两段较小的路由代替默认路由，流量仍然全部经过 Rail。有些 App 用默认路由判断有没有开 VPN。	Uses two smaller routes in place of a default route. All traffic still goes through Rail. Some apps look at the default route to tell whether a VPN is on.
+隱藏 VPN 圖標	隐藏 VPN 图标	Hide the VPN icon
+狀態欄不再顯示 VPN 圖標。這是系統的特性，不保證每個 iOS 版本都有效。	状态栏不再显示 VPN 图标。这是系统的特性，不保证每个 iOS 版本都有效。	Takes the VPN icon out of the status bar. It relies on how iOS behaves and may not work in every version.
+繞過路由	绕过路由	Routes around the VPN
+這個地址範圍不對：{0}	这个地址范围不对：{0}	This address range is not valid: {0}
+還沒有加入規則集	还没有加入规则集	No rule sets yet
+使用中	使用中	In use
+對所有配置有效，優先於訂閱自己的規則，排在上面的先比對。目標代理組不在某個配置裡時會略過。	对所有配置有效，优先于订阅自己的规则，排在上面的先匹配。目标代理组不在某个配置里时会跳过。	For every profile and before the subscription's own rules, from top to bottom. Skipped in profiles that do not have the target group.
+目錄	目录	Catalogue
+自訂規則集	自定义规则集	Custom rule set
+連接後才能選代理組。	连接后才能选代理组。	Connect to choose a proxy group.
+來源	来源	Source
+自己寫	自己写	Written here
+網址	网址	Address
+類型	类型	Type
+格式	格式	Format
+規則內容	规则内容	Rules
+節點故障時自動切換	节点故障时自动切换	Switch when a node fails
+跟隨主要代理組	跟随主要代理组	Follow the main group
+連續失敗 {0} 次後切換	连续失败 {0} 次后切换	Switch after {0} failures in a row
+檢查間隔	检查间隔	Check every
+{0} 秒	{0} 秒	{0} s
+切換後至少保留	切换后至少保留	Keep a new node for at least
+{0} 分鐘	{0} 分钟	{0} min
+智能故障轉移	智能故障转移	Smart failover
+App 關閉時也會運作。目前節點連不上時，會測試同組其他節點，換到最快的一個。檢查越頻繁越耗電。	App 关闭时也会运作。当前节点连不上时，会测试同组其他节点，换到最快的一个。检查越频繁越耗电。	Works while the app is closed. When the current node stops answering, other nodes of the group are tested and the fastest is used. Frequent checks use more battery.
+切換記錄	切换记录	History
+已還原	已还原	Restored
+還原	还原	Restore
+切換到 Wi-Fi 時	切换到 Wi-Fi 时	When switching to Wi-Fi
+切換到行動網絡時	切换到移动网络时	When switching to cellular
+信任的 Wi-Fi	信任的 Wi-Fi	Trusted Wi-Fi
+一行一個名稱，大小寫要一樣。連上這些 Wi-Fi 時系統會斷開 VPN，離開後重新連接。需要在概覽開啟「自動連接」。	一行一个名称，大小写要一样。连上这些 Wi-Fi 时系统会断开 VPN，离开后重新连接。需要在概览开启“自动连接”。	One name per line, with the same capitals. The system disconnects the VPN on these networks and connects again elsewhere. Needs “Connect automatically” on the overview.
+不變	不变	No change
+使用自己的 DNS	使用自己的 DNS	Use my own DNS
+DNS 伺服器	DNS 服务器	DNS servers
+返回真實 IP	返回真实 IP	Answer with real IPs
+取代訂閱裡的 DNS 伺服器。一行一個，例如 https://dns.alidns.com/dns-query 或 tls://1.1.1.1。預設用虛擬 IP，按域名分流更準。	取代订阅里的 DNS 服务器。一行一个，例如 https://dns.alidns.com/dns-query 或 tls://1.1.1.1。默认用虚拟 IP，按域名分流更准。	Replaces the DNS servers of the subscription. One per line, such as https://dns.alidns.com/dns-query or tls://1.1.1.1. Fake IPs are the default and make domain rules more exact.
+真實 IP 的域名	真实 IP 的域名	Names with real addresses
+虛擬 IP 模式下，這些域名仍然返回真實地址，適合遊戲和區域網裝置。一行一個，+.example.com 包含子域名。	虚拟 IP 模式下，这些域名仍然返回真实地址，适合游戏和局域网设备。一行一个，+.example.com 包含子域名。	In fake-IP mode these names still get their real addresses, which suits games and local devices. One per line; +.example.com covers subdomains.
+域名映射	域名映射	Host mapping
+把域名指到固定的地址或另一個域名。一行一個，例如 nas.home 192.168.1.2。	把域名指到固定的地址或另一个域名。一行一个，例如 nas.home 192.168.1.2。	Points a name at a fixed address or another name. One per line, such as nas.home 192.168.1.2.
+識別連線的域名（SNI）	识别连接的域名（SNI）	Read names from connections (SNI)
+只有 IP 的連線，也能按域名規則分流。	只有 IP 的连接，也能按域名规则分流。	Connections that only have an address can match domain rules too.
+App 會改用 TCP。節點的 UDP 不穩定時可以開啟。	App 会改用 TCP。节点的 UDP 不稳定时可以开启。	Apps fall back to TCP. Useful when a node's UDP is unreliable.
+切換節點時關閉連線	切换节点时关闭连接	Close connections when switching nodes
+經過這個代理組的舊連線會立即改用新節點。	经过这个代理组的旧连接会立即改用新节点。	Old connections through the group move to the new node at once.
+跟隨訂閱	跟随订阅	As in the subscription
+開啟	开启	On
+區域網端口	局域网端口	LAN port
+端口只在「允許區域網連接」開啟時使用。	端口只在“允许局域网连接”开启时使用。	The port is only used while LAN connections are allowed.
+日誌級別	日志级别	Log level
+統一延遲	统一延迟	Unified delay
+統一延遲會去掉建立連線的時間，讓不同協議的延遲可以互相比較。	统一延迟会去掉建立连接的时间，让不同协议的延迟可以互相比较。	Unified delay leaves out the time to connect, so that different protocols can be compared.
+加入 Tailscale 網絡	加入 Tailscale 网络	Join a Tailscale network
+iPhone 同時只能開一個 VPN。用這個功能，可以一邊用代理，一邊連到 Tailscale 裡的裝置，不需要官方 App。	iPhone 同时只能开一个 VPN。用这个功能，可以一边用代理，一边连到 Tailscale 里的设备，不需要官方 App。	An iPhone runs one VPN at a time. This reaches your Tailscale devices while the proxy is on, without the official app.
+需要登入	需要登录	Sign-in needed
+正在連接	正在连接	Connecting
+等待管理員批准	等待管理员批准	Waiting for approval by an admin
+在瀏覽器登入	在浏览器登录	Sign in with the browser
+裝置	设备	Devices
+出口節點	出口节点	Exit node
+這部手機的名稱	这部手机的名称	Name of this phone
+出口節點 IP	出口节点 IP	Exit node IP
+子網，例如 192.168.1.0/24	子网，例如 192.168.1.0/24	Subnets, such as 192.168.1.0/24
+選項	选项	Options
+子網由 Tailscale 裡的裝置分享，可以不填。出口節點設定後，可以在規則和代理組使用 TAILSCALE。	子网由 Tailscale 里的设备分享，可以不填。出口节点设置后，可以在规则和代理组使用 TAILSCALE。	Subnets are shared by devices in Tailscale and are optional. With an exit node set, rules and groups can use TAILSCALE.
+上次更新	上次更新	Last updated
+隨 App 附帶	随 App 附带	Came with the app
+GEOIP 和 GEOSITE 規則用的國家與網站清單，來自 MetaCubeX/meta-rules-dat。	GEOIP 和 GEOSITE 规则用的国家与网站列表，来自 MetaCubeX/meta-rules-dat。	Country and site lists for GEOIP and GEOSITE rules, from MetaCubeX/meta-rules-dat.
+匯出備份	导出备份	Export backup
+包含所有配置、節點、規則集和設定。檔案沒有加密，裡面有節點密碼，請放在安全的地方。	包含所有配置、节点、规则集和设置。文件没有加密，里面有节点密码，请放在安全的地方。	Holds all profiles, nodes, rule sets and settings. The file is not encrypted and contains node passwords, so keep it somewhere safe.
+從備份還原	从备份还原	Restore from backup
+會取代現在的所有配置和設定。	会取代现在的所有配置和设置。	Replaces all current profiles and settings.
+備份已儲存	备份已保存	Backup saved
+用備份取代現在的所有配置？	用备份取代现在的所有配置？	Replace all current profiles with the backup?
+連接 VPN	连接 VPN	Connect VPN
+斷開 VPN	断开 VPN	Disconnect VPN
+未測速	未测速	Not tested
 連不上	连不上	No reply
+跟隨系統	跟随系统	System
+淺色	浅色	Light
+深色	深色	Dark
+只有這個域名	只有这个域名	Only this domain
+包含子域名	包含子域名	With subdomains
+域名或 IP 段	域名或 IP 段	Domain or IP range
+內容不能用作規則	内容不能用作规则	This cannot be used as a rule
+域名、網址或 IP	域名、网址或 IP	Domain, URL or IP
+探測	探测	Probe
+結果	结果	Result
+沒有規則符合	没有规则匹配	No rule matches
+可能更早符合	可能更早匹配	May match earlier
+這 {0} 條規則排在前面，但要由內核判斷，這裡不能確定。想看實際結果，打開網站後到「連線」查看。	这 {0} 条规则排在前面，但要由内核判断，这里不能确定。想看实际结果，打开网站后到“连接”查看。	These {0} rules come first, but only the core can check them. To see what really happens, open the site and look in Connections.
+會查詢 www.apple.com 的 DNS、連接 gstatic.com 和 connect.rom.miui.com，並向 api.ipify.org 詢問目前的出口 IP。	会查询 www.apple.com 的 DNS、连接 gstatic.com 和 connect.rom.miui.com，并向 api.ipify.org 询问当前的出口 IP。	Looks up www.apple.com, connects to gstatic.com and connect.rom.miui.com, and asks api.ipify.org for the current exit IP.
+沒有連接，請先到概覽頁連接。	没有连接，请先到概览页连接。	Not connected. Connect on the Overview page first.
+沒有查到結果，DNS 伺服器可能連不上	没有查到结果，DNS 服务器可能连不上	No answer. The DNS server may be unreachable.
+{0} 連不上	{0} 连不上	{0} cannot connect
+出口 IP	出口 IP	Exit IP
+查不到	查不到	Not found
+加入網站，例如 example.com	加入网站，例如 example.com	Add a site, such as example.com
+能連上不代表服務在該地區可用。出口資料來自 ipify.org、ipinfo.io 和 Cloudflare。	能连上不代表服务在该地区可用。出口数据来自 ipify.org、ipinfo.io 和 Cloudflare。	A site that answers may still be unavailable in that region. Exit details come from ipify.org, ipinfo.io and Cloudflare.
+位置	位置	Location
+網絡營運商	网络运营商	Network operator
+Cloudflare 節點	Cloudflare 节点	Cloudflare edge
+系統沒有說明原因	系统没有说明原因	The system gave no reason
+安裝包裡沒有 VPN 擴充功能。簽名時請保留 PlugIns，不要移除擴充功能。	安装包里没有 VPN 扩展。签名时请保留 PlugIns，不要移除扩展。	The VPN extension is missing. Keep PlugIns when signing and do not remove extensions.
+系統不允許建立 VPN：{0}。如果你剛才按了允許，多半是簽名憑證沒有 Network Extension 權限，要換支援 VPN 的憑證重新簽名。	系统不允许建立 VPN：{0}。如果你刚才按了允许，多半是签名证书没有 Network Extension 权限，要换支持 VPN 的证书重新签名。	The system did not allow the VPN: {0}. If you tapped Allow, the signing certificate probably lacks the Network Extension permission. Sign again with one that supports VPN.
+VPN 沒有啟動成功：{0}	VPN 没有启动成功：{0}	The VPN did not start: {0}
+內核地址不對	内核地址不对	The core's address is wrong
+內核拒絕了這個 App，請斷開後重新連接	内核拒绝了这个 App，请断开后重新连接	The core refused this app. Disconnect and connect again.
+連不到內核：{0}	连不到内核：{0}	Cannot reach the core: {0}
+內核拒絕了這個操作（{0}）{1}	内核拒绝了这个操作（{0}）{1}	The core refused this ({0}) {1}
+內核的回應看不懂	内核的回应看不懂	The core's answer could not be read
+連線中斷	连接中断	Connection lost
+內容不是 Clash／Mihomo 配置，也不是節點連結	内容不是 Clash／Mihomo 配置，也不是节点链接	This is neither a Clash/Mihomo configuration nor node links
+處理超過 10 秒，可能是腳本沒有結束	处理超过 10 秒，可能是脚本没有结束	This took more than 10 seconds. The script may never end.
+私有網絡	私有网络	Private networks
+中國大陸網站	中国大陆网站	Mainland China sites
+中國大陸 IP	中国大陆 IP	Mainland China IPs
+廣告	广告	Advertising
+本地配置	本地配置	Local profile
+這不是 Rail 的備份檔	这不是 Rail 的备份文件	This is not a backup from Rail
+訂閱網址格式不對	订阅网址格式不对	The subscription URL is not valid
+下載訂閱失敗：{0}	下载订阅失败：{0}	Could not download the subscription: {0}
+訂閱伺服器回應 {0}	订阅服务器回应 {0}	The subscription server answered {0}
+訂閱內容超過 12 MB	订阅内容超过 12 MB	The subscription is larger than 12 MB
+剛剛	刚刚	just now
+路由系統服務	路由系统服务	Route system services
+查看	查看	Look
+網絡	网络	Network
+自動連接會在有網絡時接上 VPN，要先手動連接過一次才能開啟。	自动连接会在有网络时接上 VPN，要先手动连接过一次才能开启。	Connects the VPN whenever there is a network. Connect by hand once before turning this on.
+規則與抓包	规则与抓包	Rules and capture
+示範模式用虛構的資料試用介面，不會連接 VPN。	演示模式用虚构的数据试用界面，不会连接 VPN。	Demo mode shows made-up data and does not connect the VPN.
+原始碼	源代码	Source code
+Rail 和它的內核 Concord 都以 GPL-3.0 授權。	Rail 和它的内核 Concord 都以 GPL-3.0 授权。	Rail and its core Concord are licensed under GPL-3.0.
+挑選節點組合配置	挑选节点组合配置	Build a profile from chosen nodes
+對所有配置有效的修改，用 YAML 或 JavaScript 寫。	对所有配置有效的修改，用 YAML 或 JavaScript 编写。	Changes for every profile, written in YAML or JavaScript.
+{0} 個節點 · {1}更新	{0} 个节点 · {1}更新	{0} nodes · updated {1}
+連不上內核。請到「路由系統服務」關閉「包含所有網絡」，再試一次。	连不上内核。请到“路由系统服务”关闭“包含所有网络”，再试一次。	The core cannot be reached. Turn off “Include all networks” under Route system services and try again.
+最新	最新	Newest
+速度	速度	Speed
+中斷	中断	Close
+複製網站	复制网站	Copy site
+沒有已結束的請求	没有已结束的请求	No finished requests
+沒有進行中的請求	没有进行中的请求	No active requests
+進行中 {0}	进行中 {0}	Active {0}
+已結束 {0}	已结束 {0}	Finished {0}
+搜尋網站、IP 或規則	搜索网站、IP 或规则	Search sites, IPs or rules
+全部中斷	全部中断	Close all
+中斷全部 {0} 個請求？	中断全部 {0} 个请求？	Close all {0} requests?
+{0} 改走	{0} 改走	Send {0} through
+固定這個網站的出口	固定这个网站的出口	Pin an exit for this site
+已改走 {0}，新的請求會用它。	已改走 {0}，新的请求会用它。	Now using {0} for new requests.
+命中 {0} 次	命中 {0} 次	{0} hits
+沒有符合的規則	没有符合的规则	No matching rules
+沒有符合的日誌	没有符合的日志	No matching log lines
+搜尋日誌	搜索日志	Search the log
+只看	只看	Show only
+包含所有網絡	包含所有网络	Include all networks
+除了下面三項，手機的所有流量都交給 Rail，包括系統自己繞過 VPN 的部分。開啟後如果 VPN 出問題，手機會沒有網絡；一直連不上時，請關閉它。	除了下面三项，手机的所有流量都交给 Rail，包括系统自己绕过 VPN 的部分。开启后如果 VPN 出问题，手机会没有网络；一直连不上时，请关闭它。	Except for the three below, all traffic goes through Rail, including what the system sends around a VPN. If the VPN fails, the phone has no network; turn this off if it cannot connect.
+包含本地網絡	包含本地网络	Include local networks
+區域網的流量也交給 Rail，AirDrop、AirPlay 和 CarPlay 可能受影響。	局域网的流量也交给 Rail，AirDrop、AirPlay 和 CarPlay 可能受影响。	Local traffic goes through Rail too. AirDrop, AirPlay and CarPlay may be affected.
+包含 APNs	包含 APNs	Include APNs
+Apple 的推送通知也交給 Rail。	Apple 的推送通知也交给 Rail。	Apple's push notifications go through Rail too.
+包含行動網絡服務	包含蜂窝网络服务	Include cellular services
+VoLTE、Wi-Fi 通話、彩信和語音信箱等也交給 Rail。有些電訊商會把它們直接送到自己的網絡，這部分無法接管。	VoLTE、Wi-Fi 通话、彩信和语音信箱等也交给 Rail。有些运营商会把它们直接送到自己的网络，这部分无法接管。	VoLTE, Wi-Fi calling, MMS and voicemail go through Rail too. Some carriers send these straight to their own network, which no VPN can change.
+這些地址不進入 VPN，也不會出現在請求裡。一行一個，例如 10.0.0.0/8。	这些地址不进入 VPN，也不会出现在请求里。一行一个，例如 10.0.0.0/8。	These addresses stay out of the VPN and do not show up in Requests. One per line, such as 10.0.0.0/8.

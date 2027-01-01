@@ -133,7 +133,7 @@ struct NodeForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SheetForm {
                 Section {
                     row(.init(path: "name", title: L("名稱"), required: true))
                     Picker(L("協定"), selection: $draft.type) {
@@ -151,7 +151,6 @@ struct NodeForm: View {
                     PasteButton(payloadType: String.self) { texts in if let text = texts.first { Task { @MainActor in await fill(text) } } }
                 } header: { Text(L("從連結填寫")) } footer: { Text(L("先複製節點連結，再按貼上，表單會自動填好。")) }
             }
-            .scrollContentBackground(.hidden).background(Style.page.ignoresSafeArea())
             .navigationTitle(old == nil ? L("新增節點") : L("編輯節點")).navigationBarTitleDisplayMode(.inline)
             .onChange(of: draft.type) { _, type in if type != "vless", draft.security == .reality { draft.security = .tls } }
             .toolbar {

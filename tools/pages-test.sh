@@ -12,7 +12,7 @@ xcodebuild -project Rail.xcodeproj -scheme Rail -configuration Debug -destinatio
 wait $boot
 xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Rail.app
 bad=0
-for page in home proxies profiles more requests rules; do
+for page in home proxies profiles more $(sed -n "s/^    case \(requests, .*\)/\1/p" Sources/App/MoreView.swift | tr -d ,); do
   case $page in home|proxies|profiles|more) open=(-tab $page);; *) open=(-tab more -page $page);; esac
   pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail "${open[@]}" -demo | awk '{print $2}')
   sleep 2.5

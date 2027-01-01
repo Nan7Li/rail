@@ -18,8 +18,11 @@ struct Routes: Codable, Equatable, Sendable {
             (address, prefix) = (first, length)
         }
     }
-    /// Also what the system sends around a VPN by itself.
+    /// Also what the system sends around a VPN by itself. The next three only count together with it.
     var system = false
+    var local = false
+    var push = false
+    var cellular = false
     /// Two halves in place of a default route.
     var split = false
     var hideIcon = false

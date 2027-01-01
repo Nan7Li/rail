@@ -13,7 +13,7 @@ struct OverviewView: View {
                     if let main { route(main) }
                     speed
                     HStack(spacing: 12) {
-                        number(L("連線"), "\(store.connections.count)", "")
+                        Button { session.open(.requests) } label: { number(L("請求"), "\(store.connections.count)", "") }.buttonStyle(.plain)
                         let memory = store.memory.map(bytes)
                         number(L("內核記憶體"), memory?.number ?? "—", memory?.unit ?? "")
                     }
@@ -43,7 +43,7 @@ struct OverviewView: View {
                 Button { Task { await session.toggle() } } label: {
                     Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(.title2.weight(.semibold)) } }
                         .foregroundStyle(session.isOn ? Style.card : Style.accent).frame(width: 60, height: 60)
-                        .background(session.isOn ? Style.accent : Style.tile, in: .circle)
+                        .background(session.isOn ? Style.fill : Style.tile, in: .circle)
                 }
                 .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : L("連接"))
             }
@@ -70,7 +70,7 @@ struct OverviewView: View {
         Button { session.tab = .proxies } label: {
             VStack(alignment: .leading, spacing: 14) {
                 Text(L("目前路線")).font(.subheadline).foregroundStyle(Style.quiet)
-                RouteLine(stops: ["iPhone"] + store.snapshot.route(from: group.name) + [L("網站")], color: Style.accent)
+                RouteLine(stops: ["iPhone"] + store.snapshot.route(from: group.name) + [L("網站")], color: Style.fill)
             }
             .panel()
         }

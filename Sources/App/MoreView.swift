@@ -1,117 +1,85 @@
 import SwiftUI
 
-enum MorePage: String, Hashable { case requests, rules }
+enum MorePage: String, Hashable, CaseIterable {
+    case requests, rules, logs, dns, decrypt, modules, capture, test, probe, diagnostics, sets, automation, network, system, routes, tailscale, lists, backup
+
+    var title: String {
+        switch self {
+        case .requests: L("請求"); case .rules: L("規則"); case .logs: L("日誌"); case .dns: L("DNS 記錄")
+        case .decrypt: L("HTTPS 解密"); case .modules: L("模組"); case .capture: L("抓包")
+        case .test: L("網絡測試"); case .probe: L("分流探測"); case .diagnostics: L("網絡診斷")
+        case .sets: L("規則集"); case .automation: L("自動切換"); case .network: L("網絡設定"); case .system: L("路由系統服務"); case .routes: L("VPN 路由"); case .tailscale: "Tailscale"
+        case .lists: L("地理資料庫"); case .backup: L("備份與還原")
+        }
+    }
+    private var icon: String {
+        switch self {
+        case .requests: "arrow.left.arrow.right"; case .rules: "list.bullet"; case .logs: "text.alignleft"; case .dns: "text.magnifyingglass"
+        case .decrypt: "lock.open"; case .modules: "puzzlepiece.extension"; case .capture: "dot.radiowaves.left.and.right"
+        case .test: "bolt"; case .probe: "signpost.right"; case .diagnostics: "stethoscope"
+        case .sets: "books.vertical"; case .automation: "arrow.triangle.2.circlepath"; case .network: "network"; case .system: "iphone"; case .routes: "arrow.triangle.branch"; case .tailscale: "circle.grid.3x3"
+        case .lists: "map"; case .backup: "externaldrive"
+        }
+    }
+    var label: some View { Label(title, systemImage: icon) }
+
+    @MainActor @ViewBuilder var view: some View {
+        switch self {
+        case .requests: RequestsView(); case .rules: RulesView(); case .logs: LogsView(); case .dns: DNSLogView()
+        case .decrypt: DecryptView(); case .modules: ModulesView(); case .capture: CaptureView()
+        case .test: TestView(); case .probe: ProbeView(); case .diagnostics: DiagnosticsView()
+        case .sets: RuleSetsView(); case .automation: AutomationView(); case .network: NetworkView(); case .system: SystemRoutesView(); case .routes: RoutesView(); case .tailscale: TailscaleView()
+        case .lists: ListsView(); case .backup: BackupView()
+        }
+    }
+}
 
 struct MoreView: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     @AppStorage("look") private var look = Look.system
+    @AppStorage("testURL") private var testURL = ""
 
     var body: some View {
         @Bindable var session = session
         NavigationStack(path: $session.morePath) {
             List {
-                Section {
-                    NavigationLink(value: MorePage.requests) { LabeledContent { Text("\(store.connections.count)") } label: { Label(L("請求"), systemImage: "arrow.left.arrow.right") } }
-                    NavigationLink(value: MorePage.rules) { LabeledContent { Text("\(store.rules.count)") } label: { Label(L("規則"), systemImage: "list.bullet") } }
+                Section(L("查看")) {
+                    NavigationLink(value: MorePage.requests) { MorePage.requests.label.badge(store.connections.count) }
+                    NavigationLink(value: MorePage.rules) { MorePage.rules.label.badge(store.rules.count) }
+                    links([.logs, .dns])
                 }
-                Section { Picker(L("外觀"), selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.title) } } }
                 Section {
+                    Toggle(L("自動連接"), isOn: Binding { session.vpn.onDemand } set: { on in Task { await session.setOnDemand(on) } }).disabled(session.isDemo || session.vpn.status == .invalid)
+                    Toggle(L("允許區域網連接"), isOn: Binding { (store.isOnline ? store.config?.allowLan : session.settings.allowLan) ?? false } set: { on in
+                        Task { await session.set(.allowLan(on, port: session.settings.port ?? CoreSettings.lanPort)) }
+                    })
+                    links([.network, .system, .routes, .automation, .tailscale])
+                } header: { Text(L("網絡")) } footer: { Text(L("自動連接會在有網絡時接上 VPN，要先手動連接過一次才能開啟。")) }
+                Section(L("規則與抓包")) { links([.sets, .decrypt, .modules, .capture, .lists]) }
+                Section(L("工具")) { links([.test, .probe, .diagnostics, .backup]) }
+                Section {
+                    Picker(L("外觀"), selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.title) } }
+                    LabeledContent(L("測速網址")) {
+                        TextField(Session.defaultTestURL, text: $testURL).multilineTextAlignment(.trailing)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .onSubmit {
+                                if !testURL.isEmpty, !testURL.lowercased().hasPrefix("http") { testURL = "https://" + testURL }
+                                session.setTestURL()
+                            }
+                    }
                     Toggle(L("示範模式"), isOn: Binding { session.isDemo } set: { session.setDemo($0) })
-                } footer: { Text(L("用虛構的資料試用介面，不會連接 VPN。")) }
-                Section { LabeledContent(L("內核"), value: store.version.isEmpty ? "Concord" : store.version) } footer: {
-                    Text(L("內核是 Concord，以 GPL-3.0 授權。"))
-                }
+                } header: { Text("App") } footer: { Text(L("示範模式用虛構的資料試用介面，不會連接 VPN。")) }
+                Section {
+                    LabeledContent(L("版本"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
+                    LabeledContent(L("內核"), value: store.version.isEmpty ? "Concord" : "Concord " + store.version)
+                    Link(L("原始碼"), destination: URL(string: "https://github.com/Nan7Li/rail")!)
+                } header: { Text(L("關於")) } footer: { Text(L("Rail 和它的內核 Concord 都以 GPL-3.0 授權。")) }
             }
-            .scrollContentBackground(.hidden).background(Style.page.ignoresSafeArea())
+            .surface()
             .navigationTitle(L("更多"))
-            .navigationDestination(for: MorePage.self) { page in
-                switch page { case .requests: RequestsView(); case .rules: RulesView() }
-            }
+            .navigationDestination(for: MorePage.self) { $0.view }
         }
     }
-}
-
-private struct RequestsView: View {
-    @Environment(Store.self) private var store
-    @State private var search = ""
-    @State private var open: Connection?
-    var body: some View {
-        List(store.connections.filter { $0.matches(search) }) { item in
-            Button { open = item } label: {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(item.target).font(.subheadline.weight(.medium)).foregroundStyle(Style.text).lineLimit(1).truncationMode(.middle)
-                        Text(item.route.joined(separator: " → ")).font(.caption).foregroundStyle(Style.quiet).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    Text(bytes(item.download).text).font(.caption.monospacedDigit()).foregroundStyle(Style.good)
-                }
-            }
-        }
-        .scrollContentBackground(.hidden).background(Style.page.ignoresSafeArea())
-        .searchable(text: $search, prompt: L("搜尋請求")).autocorrectionDisabled()
-        .navigationTitle(L("請求")).navigationBarTitleDisplayMode(.inline)
-        .onAppear { store.watchConnections(true) }.onDisappear { store.watchConnections(false) }
-        .sheet(item: $open) { RequestDetail(item: $0) }
-    }
-}
-
-/// What happened to one request, station by station.
-private struct RequestDetail: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let item: Connection
-    var body: some View {
-        let stops = [("iPhone", item.source)] + [(L("規則"), item.ruleText)] + item.route.map { (store.snapshot.nodes[$0]?.isGroup == true ? L("代理組") : L("節點"), $0) } + [(L("網站"), item.target)]
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
-                        HStack(alignment: .top, spacing: 14) {
-                            VStack(spacing: 0) {
-                                Circle().strokeBorder(Style.accent, lineWidth: 3).frame(width: 15, height: 15)
-                                Rectangle().fill(index == stops.count - 1 ? .clear : Style.accent).frame(width: 3, height: 42)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(stop.0).font(.caption).foregroundStyle(Style.quiet)
-                                Text(stop.1.isEmpty ? "—" : stop.1).font(.subheadline.weight(.medium)).foregroundStyle(Style.text).textSelection(.enabled)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .panel().padding(16)
-            }
-            .background(Style.page.ignoresSafeArea())
-            .navigationTitle(L("請求詳情")).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("關閉")) { dismiss() } }
-                ToolbarItem(placement: .destructiveAction) { Button(L("中斷連線"), role: .destructive) { Task { await store.close(item); dismiss() } } }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-}
-
-private struct RulesView: View {
-    @Environment(Store.self) private var store
-    @State private var search = ""
-    var body: some View {
-        let rules = store.rules.enumerated().filter { _, rule in search.isEmpty || "\(rule.type) \(rule.payload) \(rule.proxy)".localizedCaseInsensitiveContains(search) }
-        List(rules, id: \.offset) { _, rule in
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(rule.payload.isEmpty ? L("其他所有流量") : rule.payload).font(.subheadline.weight(.medium)).foregroundStyle(Style.text).lineLimit(1)
-                    Text(rule.type).font(.caption).foregroundStyle(Style.quiet)
-                }
-                Spacer()
-                Text(rule.proxy).font(.subheadline).foregroundStyle(Style.accent).lineLimit(1)
-            }
-            .accessibilityElement(children: .combine)
-        }
-        .scrollContentBackground(.hidden).background(Style.page.ignoresSafeArea())
-        .searchable(text: $search, prompt: L("搜尋規則")).autocorrectionDisabled()
-        .navigationTitle(L("規則")).navigationBarTitleDisplayMode(.inline)
-    }
+    private func links(_ pages: [MorePage]) -> some View { ForEach(pages, id: \.self) { page in NavigationLink(value: page) { page.label } } }
 }

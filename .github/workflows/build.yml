@@ -79,7 +79,7 @@ jobs:
   screenshots:
     if: ${{ inputs.screenshots }}
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Screenshots
@@ -105,6 +105,10 @@ jobs:
             sleep 4; xcrun simctl io "$id" screenshot "shots/picker-$look.png"
             xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab profiles -form YES -demo
             sleep 4; xcrun simctl io "$id" screenshot "shots/form-$look.png"
+            for page in $(sed -n "s/^    case \(requests, .*\)/\1/p" Sources/App/MoreView.swift | tr -d ,); do
+              xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab more -page $page -demo
+              sleep 3; xcrun simctl io "$id" screenshot "shots/$page-$look.png"
+            done
           done
       - uses: actions/upload-artifact@v4
         with:
