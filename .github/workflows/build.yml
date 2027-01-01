@@ -1,5 +1,5 @@
 name: Build
-# Started by hand only: this repository is private, where a Mac minute counts as ten.
+# Started by hand, so that several changes share one run.
 on:
   workflow_dispatch:
     inputs:

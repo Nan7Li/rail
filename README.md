@@ -1,6 +1,6 @@
 # Rail
 
-iPhone 上的獨立代理 App，介面用 SwiftUI 寫成。私有項目，仍在開發。
+iPhone 上的獨立代理 App，介面用 SwiftUI 寫成。仍在開發，授權為 GPL-3.0-or-later。
 
 ## 來自 GPL 項目的部分
 
