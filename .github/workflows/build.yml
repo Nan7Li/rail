@@ -58,7 +58,7 @@ jobs:
         with: {path: build/core, key: "concord-ios-${{ hashFiles('tools/concord.sh') }}"}
       - name: Build the core
         run: |
-          brew install xcodegen > /dev/null & tool=$!
+          { brew install xcodegen || { sleep 20; brew install xcodegen; }; } > /dev/null & tool=$!
           bash tools/concord.sh ios
           wait $tool
       - name: Build unsigned app
@@ -90,7 +90,7 @@ jobs:
       - name: Screenshots
         run: |
           set -o pipefail
-          brew install xcodegen
+          brew install xcodegen || { sleep 20; brew install xcodegen; }
           mkdir -p build/core && touch build/core/geoip.metadb build/core/geosite.dat
           xcodegen generate
           xcodebuild -project Rail.xcodeproj -scheme Rail -configuration Debug -destination 'generic/platform=iOS Simulator' \

@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 id=$(xcrun simctl list devices available -j | node -pe 'Object.values(JSON.parse(require("fs").readFileSync(0)).devices).flat().filter(d=>d.name.startsWith("iPhone")).at(-1).udid')
 xcrun simctl bootstatus "$id" -b > /dev/null & boot=$!
-brew install xcodegen > /dev/null
+brew install xcodegen > /dev/null || { sleep 20; brew install xcodegen > /dev/null; }
 mkdir -p build/core && touch build/core/geoip.metadb build/core/geosite.dat
 xcodegen generate > /dev/null
 xcodebuild -project Rail.xcodeproj -scheme Rail -configuration Debug -destination 'generic/platform=iOS Simulator' \
