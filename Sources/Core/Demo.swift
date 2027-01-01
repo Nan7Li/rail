@@ -19,7 +19,7 @@ actor Demo: Controlling {
         try await library.addNodes("vless://b831381d-6324-4d53-ad4f-8cda48b30811@demo.invalid:443?security=tls#自建 01")
     }
 
-    func version() -> String { "v1.19.36" }
+    func version() -> String { "v0.1.1" }
     func config() -> CoreConfig { current }
     func patch(_ change: ConfigChange) {
         switch change {
