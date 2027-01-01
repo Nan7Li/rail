@@ -1,0 +1,115 @@
+name: Build
+on:
+  push:
+    branches: [main, core]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Take simulator screenshots (slower)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Takes about a quarter of an hour, but only when the version of the core changes.
+  core:
+    strategy: {fail-fast: false, matrix: {target: [host, ios]}}
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: {path: build/core, key: "concord-${{ matrix.target }}-${{ hashFiles('tools/concord.sh') }}"}
+      - run: bash tools/concord.sh ${{ matrix.target }}
+  test:
+    needs: core
+    strategy: {fail-fast: false, matrix: {test: [host-test, live-test, bench, idle-memory]}}
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every text has its translations
+        if: matrix.test == 'live-test'
+        run: node tools/strings.mjs --check && node --test tools/engine-test.mjs
+      - uses: actions/cache@v4
+        with: {path: build/core, key: "concord-host-${{ hashFiles('tools/concord.sh') }}"}
+      - run: bash tools/${{ matrix.test }}.sh
+  pages:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every page opens
+        run: bash tools/pages-test.sh
+  ipa:
+    needs: core
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: {path: build/core, key: "concord-ios-${{ hashFiles('tools/concord.sh') }}"}
+      - name: Build the core
+        run: |
+          brew install xcodegen > /dev/null & tool=$!
+          bash tools/concord.sh ios
+          wait $tool
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          xcodegen generate
+          xcodebuild -project Rail.xcodeproj -scheme Rail -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+            | grep -E "error:|warning: .*Sources/|BUILD"
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Rail.app out/Payload/
+          # Without a certificate, but signing tools read from here which permissions are needed.
+          app=out/Payload/Rail.app
+          for bundle in "$app/PlugIns/Tunnel.appex" "$app"; do codesign -f -s - --entitlements Tunnel/Rail.entitlements --generate-entitlement-der "$bundle"; done
+          codesign -d --entitlements - "$app/PlugIns/Tunnel.appex" | grep -q packet-tunnel-provider
+          size -m "$app/PlugIns/Tunnel.appex/Tunnel" | grep -E "^Segment __(TEXT|DATA)"
+          cd out && zip -qr Rail-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rail-unsigned
+          path: out/*.ipa
+          retention-days: 14
+  screenshots:
+    if: ${{ inputs.screenshots }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Screenshots
+        run: |
+          set -o pipefail
+          brew install xcodegen
+          mkdir -p build/core && touch build/core/geoip.metadb build/core/geosite.dat
+          xcodegen generate
+          xcodebuild -project Rail.xcodeproj -scheme Rail -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build | grep -E "error:|BUILD"
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Rail.app
+          mkdir -p shots
+          for look in light dark; do
+            xcrun simctl ui "$id" appearance $look
+            for tab in home proxies profiles more; do
+              xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab $tab -demo
+              sleep 5
+              xcrun simctl io "$id" screenshot "shots/$tab-$look.png"
+            done
+            xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab proxies -group "AI 服務" -demo
+            sleep 4; xcrun simctl io "$id" screenshot "shots/picker-$look.png"
+            xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab profiles -form YES -demo
+            sleep 4; xcrun simctl io "$id" screenshot "shots/form-$look.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 7

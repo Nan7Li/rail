@@ -1,0 +1,16 @@
+# Rail
+
+iPhone 上的獨立代理 App，介面用 SwiftUI 寫成。私有項目，仍在開發。
+
+## 來自 GPL 項目的部分
+
+換成自己的內核並商用之前，以下每一項都要重寫或移除：
+
+| 位置 | 來源 |
+|---|---|
+| `build/core` 裡的內核（由 `tools/concord.sh` 編譯）、`Tunnel/Concord.h` | concord-net/concord，GPL-3.0 |
+| `Tunnel/PacketTunnelProvider.swift` 找 utun 和讀取系統 DNS 的做法 | 參考 FlClash，GPL-3.0 |
+| `Resources/Engine/engine.js` 的覆寫步驟 | 跟隨 zzzgydi/verge，GPL-3.0-or-later |
+| `Sources/Core` 的資料格式和測速分級 | 最初為 Verge 的 iOS 版本而寫，GPL-3.0-or-later |
+
+App 只透過 `Sources/Core/Controller.swift` 的 `Controlling` 和內核溝通，頁面不直接呼叫內核。

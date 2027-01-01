@@ -1,0 +1,26 @@
+import SwiftUI
+
+enum AppTab: String { case home, proxies, profiles, more }
+
+struct MainView: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        @Bindable var session = session
+        TabView(selection: $session.tab) {
+            OverviewView().tabItem { Label(L("概覽"), systemImage: "gauge.with.dots.needle.50percent") }.tag(AppTab.home)
+            GroupsView().tabItem { Label(L("代理"), systemImage: "square.grid.2x2.fill") }.tag(AppTab.proxies)
+            ProfilesView().tabItem { Label(L("配置"), systemImage: "doc.text.fill") }.tag(AppTab.profiles)
+            MoreView().tabItem { Label(L("更多"), systemImage: "ellipsis") }.tag(AppTab.more)
+        }
+        .id(ObjectIdentifier(store))
+        .alert(L("操作沒有成功"), isPresented: Binding { store.problem != nil } set: { if !$0 { store.problem = nil } }) {
+            Button(L("好")) {}
+        } message: { Text(store.problem ?? "") }
+    }
+}
+
+extension View {
+    func panel() -> some View { padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Style.card, in: .rect(cornerRadius: 20)) }
+}

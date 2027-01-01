@@ -1,0 +1,70 @@
+name: Rail
+options:
+  developmentLanguage: zh-Hant
+  bundleIdPrefix: io.github.nan7li
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Rail:
+    type: application
+    platform: iOS
+    sources: [Sources/App, Sources/Core, Resources]
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Rail
+        CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant, zh-Hans, en]
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CFBundleURLTypes: [{CFBundleURLName: io.github.nan7li.rail, CFBundleURLSchemes: [clash, rail]}]
+        # The core listens on loopback, and some subscriptions are only offered over plain HTTP.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    dependencies:
+      - target: Tunnel
+      - sdk: NetworkExtension.framework
+      - sdk: JavaScriptCore.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nan7li.rail
+        CODE_SIGN_ENTITLEMENTS: Tunnel/Rail.entitlements
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+  Tunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Tunnel
+        excludes: ["*.entitlements"]
+      - path: Sources/Core/Routes.swift
+      - path: build/core/geoip.metadb
+        buildPhase: resources
+      - path: build/core/geosite.dat
+        buildPhase: resources
+    info:
+      path: Generated/Tunnel.plist
+      properties:
+        CFBundleDisplayName: Rail
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    dependencies:
+      - sdk: NetworkExtension.framework
+      - sdk: Security.framework
+      - sdk: libresolv.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nan7li.rail.tunnel
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: Tunnel/Concord.h
+        CODE_SIGN_ENTITLEMENTS: Tunnel/Rail.entitlements
+        "OTHER_LDFLAGS[sdk=iphoneos*]": ["$(SRCROOT)/build/core/libconcord-ios.a", "-lc++", "-framework", "SystemConfiguration"]

@@ -1,0 +1,136 @@
+未測速	未测速	Not tested
+規則	规则	Rules
+全局	全局	Global
+直連	直连	Direct
+代理	代理	Proxies
+攔截	拦截	Reject
+斷開	断开	Close
+連線	连接	Connections
+下載	下载	Download
+上傳	上传	Upload
+概覽	概览	Overview
+測速全部	测速全部	Test all
+內核	内核	Core
+{0} 個節點	{0} 个节点	{0} nodes
+更多	更多	More
+操作沒有成功	操作没有成功	That didn't work
+好	好	OK
+取消	取消	Cancel
+連接	连接	Connect
+刪除	删除	Delete
+外觀	外观	Appearance
+名稱	名称	Name
+測速本組	测速本组	Test group
+測速	测速	Test
+跟隨系統	跟随系统	System
+淺色	浅色	Light
+深色	深色	Dark
+連線中斷	连接中断	Connection lost
+VPN 沒有啟動成功：{0}	VPN 没有启动成功：{0}	The VPN did not start: {0}
+下載訂閱失敗：{0}	下载订阅失败：{0}	Could not download the subscription: {0}
+儲存	保存	Save
+內容不是 Clash／Mihomo 配置，也不是節點連結	内容不是 Clash／Mihomo 配置，也不是节点链接	This is neither a Clash/Mihomo configuration nor node links
+內核地址不對	内核地址不对	The core's address is wrong
+內核拒絕了這個 App，請斷開後重新連接	内核拒绝了这个 App，请断开后重新连接	The core refused this app. Disconnect and connect again.
+內核拒絕了這個操作（{0}）{1}	内核拒绝了这个操作（{0}）{1}	The core refused this ({0}) {1}
+內核的回應看不懂	内核的回应看不懂	The core's answer could not be read
+安裝包裡沒有 VPN 擴充功能。簽名時請保留 PlugIns，不要移除擴充功能。	安装包里没有 VPN 扩展。签名时请保留 PlugIns，不要移除扩展。	The VPN extension is missing. Keep PlugIns when signing and do not remove extensions.
+已連接	已连接	Connected
+新增	添加	Add
+更新	更新	Update
+未連接	未连接	Not connected
+本地配置	本地配置	Local profile
+系統不允許建立 VPN：{0}。如果你剛才按了允許，多半是簽名憑證沒有 Network Extension 權限，要換支援 VPN 的憑證重新簽名。	系统不允许建立 VPN：{0}。如果你刚才按了允许，多半是签名证书没有 Network Extension 权限，要换支持 VPN 的证书重新签名。	The system did not allow the VPN: {0}. If you tapped Allow, the signing certificate probably lacks the Network Extension permission. Sign again with one that supports VPN.
+系統沒有說明原因	系统没有说明原因	The system gave no reason
+處理超過 10 秒，可能是腳本沒有結束	处理超过 10 秒，可能是脚本没有结束	This took more than 10 seconds. The script may never end.
+訂閱	订阅	Subscription
+訂閱伺服器回應 {0}	订阅服务器回应 {0}	The subscription server answered {0}
+訂閱內容超過 12 MB	订阅内容超过 12 MB	The subscription is larger than 12 MB
+訂閱網址格式不對	订阅网址格式不对	The subscription URL is not valid
+連不到內核：{0}	连不到内核：{0}	Cannot reach the core: {0}
+還沒有選擇配置	还没有选择配置	No profile selected
+配置	配置	Profiles
+示範模式	演示模式	Demo mode
+裡面沒有節點	里面没有节点	There are no nodes in it
+組合配置	组合配置	Composed profile
+新增節點	添加节点	Add nodes
+節點	节点	Nodes
+中國大陸 IP	中国大陆 IP	Mainland China IPs
+中國大陸網站	中国大陆网站	Mainland China sites
+代理組	代理组	Proxy group
+廣告	广告	Advertising
+斷開 VPN	断开 VPN	Disconnect VPN
+模式	模式	Mode
+私有網絡	私有网络	Private networks
+網站	网站	Sites
+請求	请求	Request
+這不是 Rail 的備份檔	这不是 Rail 的备份文件	This is not a backup from Rail
+連接 VPN	连接 VPN	Connect VPN
+關閉	关闭	Off
+內核沒有回應	内核没有响应	The core did not answer
+服務	服务	Services
+地區	地区	Regions
+全部節點	全部节点	All nodes
+分類	分类	Category
+停止測速	停止测速	Stop testing
+現在是直連模式	现在是直连模式	Direct mode is on
+所有連線都不經過節點。	所有连接都不经过节点。	No connection goes through a node.
+還沒有代理組	还没有代理组	No groups yet
+連接後會在這裡顯示。	连接后会在这里显示。	They appear here once you connect.
+這個分類沒有代理組	这个分类没有代理组	No groups in this category
+搜尋節點	搜索节点	Search nodes
+用虛構的資料試用介面，不會連接 VPN。	用虚构的数据试用界面，不会连接 VPN。	Try the app with made-up data. The VPN stays off.
+內核是 Concord，以 GPL-3.0 授權。	内核是 Concord，以 GPL-3.0 授权。	The core is Concord, licensed under GPL-3.0.
+搜尋請求	搜索请求	Search requests
+請求詳情	请求详情	Request details
+中斷連線	中断连接	Close connection
+其他所有流量	其他所有流量	Everything else
+搜尋規則	搜索规则	Search rules
+伺服器	服务器	Server
+地址	地址	Address
+埠號	端口	Port
+密碼	密码	Password
+使用者名稱	用户名	User name
+流控	流控	Flow
+加密	加密	Encryption
+UDP 編碼	UDP 编码	UDP encoding
+擁塞控制	拥塞控制	Congestion control
+跳躍埠號	跳跃端口	Port hopping
+混淆	混淆	Obfuscation
+混淆密碼	混淆密码	Obfuscation password
+伺服器名稱	服务器名称	Server name
+TLS 指紋	TLS 指纹	TLS fingerprint
+不檢查證書	不检查证书	Skip certificate check
+公鑰	公钥	Public key
+傳輸方式	传输方式	Transport
+路徑	路径	Path
+服務名稱	服务名称	Service name
+傳輸	传输	Transport
+進階設定	高级设置	Advanced
+請填寫名稱	请填写名称	Enter a name
+請填寫{0}	请填写{0}	Fill in: {0}
+{0}要填數字	{0}要填数字	{0} must be a number
+埠號要在 1 到 65535 之間	端口要在 1 到 65535 之间	The port must be from 1 to 65535
+協定	协议	Protocol
+安全層	安全层	Security
+無	无	None
+從連結填寫	从链接填写	Fill in from a link
+先複製節點連結，再按貼上，表單會自動填好。	先复制节点链接，再按粘贴，表单会自动填好。	Copy a node link, then tap Paste to fill in the form.
+編輯節點	编辑节点	Edit node
+請選擇	请选择	Choose
+預設	默认	Default
+必填	必填	Required
+選填	选填	Optional
+內核記憶體	内核内存	Core memory
+處理中	处理中	Working
+畫面上的資料不是真的	画面上的数据不是真的	The data shown is made up
+先到「配置」加入訂閱	先到“配置”添加订阅	Add a subscription under Profiles first
+目前路線	当前路线	Current route
+還沒有訂閱，按右上角的加號加入。	还没有订阅，点右上角的加号添加。	No subscriptions yet. Tap the plus to add one.
+用這些節點建立配置	用这些节点创建配置	Make a profile from these nodes
+我的節點	我的节点	My nodes
+新增訂閱	添加订阅	Add subscription
+{0} 個節點 · {1} 更新	{0} 个节点 · {1}更新	{0} nodes · updated {1}
+名稱（選填）	名称（选填）	Name (optional)
+訂閱連結、節點連結或配置內容	订阅链接、节点链接或配置内容	Subscription link, node links or a configuration
+連不上	连不上	No reply
