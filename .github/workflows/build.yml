@@ -1,8 +1,6 @@
 name: Build
+# Started by hand only: this repository is private, where a Mac minute counts as ten.
 on:
-  push:
-    branches: [main, core]
-    paths-ignore: ["**.md"]
   workflow_dispatch:
     inputs:
       screenshots:
