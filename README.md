@@ -10,7 +10,7 @@ iPhone 上的獨立代理 App，介面用 SwiftUI 寫成。仍在開發，授權
 |---|---|
 | `build/core` 裡的內核（由 `tools/concord.sh` 編譯）、`Tunnel/Concord.h` | concord-net/concord，GPL-3.0 |
 | `Tunnel/PacketTunnelProvider.swift` 找 utun 和讀取系統 DNS 的做法 | 參考 FlClash，GPL-3.0 |
-| `Sources/App` 的設定、抓包、工具和配置編輯頁（`Settings`、`Capture`、`Tools`、`ProfileDetail`、`PoolView`） | 由 Nan7Li/verge-ios 的頁面改寫，GPL-3.0-or-later |
+| `Sources/App` 的設定、抓包、工具和配置編輯頁（`Settings`、`CaptureViews`、`Tools`、`ProfileDetail`、`PoolView`） | 由 Nan7Li/verge-ios 的頁面改寫，GPL-3.0-or-later |
 | `Resources/Engine/engine.js` 的覆寫步驟 | 跟隨 zzzgydi/verge，GPL-3.0-or-later |
 | `Sources/Core` 的資料格式和測速分級 | 最初為 Verge 的 iOS 版本而寫，GPL-3.0-or-later |
 
