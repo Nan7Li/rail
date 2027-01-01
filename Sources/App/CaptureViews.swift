@@ -33,7 +33,7 @@ struct CaptureView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { composing = Draft(method: "GET", url: "https://") } label: { Image(systemName: "paperplane") }.accessibilityLabel(L("發送請求"))
                 if busy { ProgressView() }
-                else { Button(capturing ? L("停止") : L("開始"), action: toggle).disabled(!store.isOnline || !reading) }
+                else { Button(capturing ? L("停止") : L("開始"), action: toggle).disabled(!store.isOnline || (!reading && !capturing)) }
             }
         }
         .task(id: store.status) { await follow() }

@@ -72,7 +72,7 @@ struct ProbeView: View {
                 if !probe.unknown.isEmpty {
                     Section {
                         ForEach(Array(probe.unknown.prefix(20).enumerated()), id: \.offset) { _, rule in LabeledContent("\(rule.type) \(rule.payload)", value: rule.proxy).font(.footnote) }
-                    } header: { Text(L("可能更早符合")) } footer: { Text(L("這 \(probe.unknown.count) 條規則排在前面，但要由內核判斷，這裡不能確定。想看實際結果，打開網站後到「連線」查看。")) }
+                    } header: { Text(L("可能更早符合")) } footer: { Text(L("這 \(probe.unknown.count) 條規則排在前面，但要由內核判斷，這裡不能確定。想看實際結果，打開網站後到「請求」查看。")) }
                 }
             }
         }

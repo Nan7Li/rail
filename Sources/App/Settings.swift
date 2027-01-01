@@ -148,7 +148,7 @@ struct AutomationView: View {
             if let problem = status?.sceneProblem, !problem.isEmpty { Text(problem).font(.footnote).foregroundStyle(Style.bad) }
             Section {
                 TextEditor(text: $wifi).font(.body).frame(minHeight: 70).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel(L("信任的 Wi-Fi"))
-            } header: { Text(L("信任的 Wi-Fi")) } footer: { Text(L("一行一個名稱，大小寫要一樣。連上這些 Wi-Fi 時系統會斷開 VPN，離開後重新連接。需要在概覽開啟「自動連接」。")) }
+            } header: { Text(L("信任的 Wi-Fi")) } footer: { Text(L("一行一個名稱，大小寫要一樣。連上這些 Wi-Fi 時系統會斷開 VPN，離開後重新連接。需要在「更多」開啟「自動連接」。")) }
         }
         .settings(L("自動切換"))
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("儲存")) { Task { await save() } }.disabled(draft == session.automation && networks == session.trustedWiFi) } }

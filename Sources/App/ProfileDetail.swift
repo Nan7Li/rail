@@ -34,7 +34,7 @@ struct ProfileDetail: View {
                     ForEach(profile.pins, id: \.self) { Text($0).font(.footnote.monospaced()) }
                         .onDelete { rows in Task { await session.change { try library.change(id) { $0.pins.remove(atOffsets: rows) } } } }
                     if profile.pins.isEmpty { Text(L("沒有固定的分流")).foregroundStyle(Style.quiet) }
-                } header: { Text(L("固定分流")) } footer: { Text(L("在連線詳情裡可以把一個網站固定到指定出口，優先於其他規則。左滑刪除。")) }
+                } header: { Text(L("固定分流")) } footer: { Text(L("在請求詳情裡可以把一個網站固定到指定出口，優先於其他規則。左滑刪除。")) }
             }
             .surface()
             .navigationTitle(profile.name).navigationBarTitleDisplayMode(.inline)
