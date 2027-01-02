@@ -86,7 +86,7 @@ struct MoreView: View {
                     Link(L("原始碼"), destination: URL(string: "https://github.com/Nan7Li/rail")!)
                 } header: { Text(L("關於")) } footer: { Text(L("Rail 和它的內核 Concord 都以 GPL-3.0 授權。")) }
             }
-            .surface().statusBar()
+            .surface().controlBar()
             .navigationTitle(L("更多"))
             .navigationDestination(for: MorePage.self) { $0.view }
         }

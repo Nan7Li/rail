@@ -26,7 +26,7 @@ struct OverviewView: View {
                 .frame(maxWidth: .infinity)
                 .background { Color.clear.contentShape(.rect).onLongPressGesture { edit(true) } }
             }
-            .statusBar(hidden: editing)
+            .controlBar(hidden: editing)
             .background(Style.page.ignoresSafeArea())
             .navigationTitle("Rail")
             .toolbar {

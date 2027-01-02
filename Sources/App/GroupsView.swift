@@ -27,7 +27,7 @@ struct GroupsView: View {
                 .padding(.horizontal, 16).padding(.bottom, 24)
                 .animation(still ? nil : .smooth(duration: 0.25), value: kind)
             }
-            .statusBar()
+            .controlBar()
             .background(Style.page.ignoresSafeArea())
             .navigationTitle(L("代理"))
             .toolbar {

@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// The floating glass above the tab bar: what the VPN does now, and the way to switch it.
-    func statusBar(hidden: Bool = false) -> some View { safeAreaInset(edge: .bottom, spacing: 0) { if !hidden { StatusBar() } } }
+    func controlBar(hidden: Bool = false) -> some View { safeAreaInset(edge: .bottom, spacing: 0) { if !hidden { StatusBar() } } }
 }
 
 private struct StatusBar: View {
