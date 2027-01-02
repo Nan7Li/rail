@@ -103,6 +103,14 @@ final class ProfileTests: XCTestCase {
         let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(result.payload.utf8)) as? [String: Any])
         XCTAssertEqual(config["rules"] as? [String], ["DOMAIN,a.com,DIRECT", "MATCH,Main"])
         XCTAssertEqual(config["x"] as? Int, 1); XCTAssertEqual(config["mixed-port"] as? Int, CoreSettings.lanPort); XCTAssertEqual(config["mode"] as? String, "global"); XCTAssertNil(config["ipv6"])
+        // The phone's own HTTP proxy needs the port without the local network, and a subscription cannot ask for it.
+        let plain = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(CoreSettings().keep.utf8)) as? [String: Any])
+        XCTAssertTrue(plain["rail"] is NSNull); XCTAssertEqual(plain["mixed-port"] as? Int, 0)
+        var own = CoreSettings(port: 7999)
+        (own.httpProxy, own.dropSTUN, own.udpFallback) = (true, true, .reject)
+        let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(own.keep.utf8)) as? [String: Any]), rail = try XCTUnwrap(kept["rail"] as? [String: Any])
+        XCTAssertEqual(kept["mixed-port"] as? Int, 7999); XCTAssertEqual(kept["allow-lan"] as? Bool, false)
+        XCTAssertEqual(rail["httpProxy"] as? Int, 7999); XCTAssertEqual(rail["dropSTUN"] as? Bool, true); XCTAssertEqual(rail["udpFallback"] as? String, "reject")
         // A backup brings everything back, also on a phone that has other profiles.
         try again.setSets([RuleSet(id: "x", name: "X", payload: "a.test", target: "Main")])
         let backup = try again.backup(settings: ["look": Data([1])])

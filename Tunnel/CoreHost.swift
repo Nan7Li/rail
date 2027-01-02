@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// What the extension does with the core: configuration, tunnel, and what the app asks for.
 actor CoreHost {
@@ -9,12 +10,15 @@ actor CoreHost {
     private let log = SystemLog()
     private let home: URL, port: Int, secret: String
     private var loaded = false, capturing = false
+    /// Gives the system the port of the HTTP proxy, or 0 for none.
+    private let setProxy: @Sendable (Int) async throws -> Void
+    private var proxied = 0
     private var gate: Gate?
     private var saved: URL { home.appending(path: "config.json") }
     private var running: URL { home.appending(path: "running.json") }
 
     /// The Clash interface listens on `port`, the core's own sessions on the one after it.
-    init(home: URL, port: Int, secret: String) { self.home = home; self.port = port; self.secret = secret; automation = Automation(client: client, home: home); usage = Usage(client: client, home: home) }
+    init(home: URL, port: Int, secret: String, setProxy: @escaping @Sendable (Int) async throws -> Void = { _ in }) { self.setProxy = setProxy; self.home = home; self.port = port; self.secret = secret; automation = Automation(client: client, home: home); usage = Usage(client: client, home: home) }
 
     /// `fresh`: the app sends the configuration in a moment. Until then nothing may leave the phone unproxied.
     func start(fresh: Bool, dns: [String], tunnel: Int32?, workers: UInt32 = 0) async throws {
@@ -33,6 +37,7 @@ actor CoreHost {
             try await client.call("tun.start", ["source": ["kind": "inherited", "handle": concord_adopt_fd(tunnel)], "mtu": own.mtu,
                                                 "address": [own.v4 + "/30", own.v6 + "/126"], "dns": [own.dns]])
         }
+        if !fresh { await follow(try Data(contentsOf: saved)) }
         let gate = try Gate(port: port + 1, secret: secret) { [weak self] method, params in
             guard let self else { throw CoreSession.Failure(message: "stopped") }
             return try await answer(method, params)
@@ -63,7 +68,7 @@ actor CoreHost {
 
     private func answer(_ method: String, _ params: [String: Any]) async throws -> Any {
         switch method {
-        case "rail.state": return ["loaded": loaded, "capturing": capturing, "logging": await log.isOn]
+        case "rail.state": return ["loaded": loaded, "capturing": capturing, "logging": await log.isOn, "httpProxy": proxied]
         case "rail.capture":
             let on = params["on"] as? Bool ?? false
             try await client.call("config.patch", ["options": ["mitmCapture": on]])
@@ -84,6 +89,7 @@ actor CoreHost {
             let data = Data(text.utf8)
             if method == "rail.load" { try await apply(data, selection: params["selection"] as? [String: String]) }
             try data.write(to: saved, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            if method == "rail.load" { await follow(data) }
             return [:] as [String: Any]
         case "rail.usage": return await usage.report()
         case "rail.automation": return try await automation.status
@@ -119,12 +125,50 @@ actor CoreHost {
         }
     }
 
+    /// What the app asks for beside the configuration, in the key `rail`.
+    private func follow(_ data: Data) async {
+        let rail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["rail"] as? [String: Any]
+        rail_options(rail?["dropSTUN"] as? Bool ?? false, ["reject": 1, "direct": 2][rail?["udpFallback"] as? String ?? ""] ?? 0)
+        var port = rail?["httpProxy"] as? Int ?? 0
+        // Apps would lose their connection if the system sent them to a port that is closed or belongs to another app.
+        if port > 0, await !listens(port) { port = 0 }
+        guard port != proxied else { return }
+        do { try await setProxy(port); proxied = port } catch { Logger().error("proxy: \(error.localizedDescription, privacy: .public)") }
+    }
+
+    /// The core opens its port a moment after it accepted the configuration, and says so when it could not.
+    private func listens(_ port: Int) async -> Bool {
+        for _ in 0..<20 {
+            if Self.answers(port) { return await !hasFault() }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
+    private func hasFault() async -> Bool {
+        // A session of its own, because the answer comes with a subscription.
+        let own = CoreClient()
+        defer { own.close() }
+        guard (try? await own.call("core.hello", CoreClient.hello)) != nil, let state = try? await own.call("engine.state") as? [String: Any], let now = state["snapshot"] as? [String: Any] else { return true }
+        return (now["faults"] as? [[String: Any]] ?? []).contains { $0["service"] as? String == "mixed" }
+    }
+    private static func answers(_ port: Int) -> Bool {
+        let file = socket(AF_INET, SOCK_STREAM, 0)
+        guard file >= 0 else { return false }
+        defer { close(file) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = in_port_t(UInt16(clamping: port).bigEndian)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        return withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(file, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } == 0
+    }
+
     /// The app decides how the core is reached and what listens; a subscription does not.
     static func clean(_ config: [String: Any]) -> [String: Any] {
         var config = config
         for key in ["external-controller", "external-controller-tls", "external-controller-unix", "external-controller-pipe", "external-controller-cors", "external-ui",
                     "external-ui-url", "external-ui-name", "external-doh-server", "secret", "listeners", "tunnels", "ss-config", "vmess-config", "tuic-server",
-                    "interface-name", "routing-mark", "ntp", "tun"] { config[key] = nil }
+                    "interface-name", "routing-mark", "ntp", "tun", "rail"] { config[key] = nil }
         config["find-process-mode"] = "off" // iOS does not tell which app a connection belongs to
         config["geo-auto-update"] = false
         var profile = config["profile"] as? [String: Any] ?? [:]

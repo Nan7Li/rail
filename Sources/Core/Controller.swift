@@ -66,14 +66,17 @@ protocol Controlling: Sendable {
     /// Whether the log also goes into the log of the system, for a computer on the cable.
     func isLogging() async throws -> Bool
     func setLogging(_ on: Bool) async throws
+    /// The port that the system sends HTTP to, 0 for none.
+    func httpProxy() async throws -> Int
 }
 
 enum ConfigChange: Equatable, Sendable {
-    case mode(RunMode), allowLan(Bool, port: Int = CoreSettings.lanPort), ipv6(Bool)
+    case mode(RunMode), allowLan(Bool, port: Int = CoreSettings.lanPort, stays: Bool = false), ipv6(Bool)
     var body: Data {
         let value: [String: Any] = switch self {
         case .mode(let mode): ["mode": mode.rawValue]
-        case .allowLan(let on, let port): ["allow-lan": on, "mixed-port": on ? port : 0]
+        // The port stays open for the HTTP proxy of this phone.
+        case .allowLan(let on, let port, let stays): ["allow-lan": on, "mixed-port": on || stays ? port : 0]
         case .ipv6(let on): ["ipv6": on]
         }
         return try! JSONSerialization.data(withJSONObject: value)
@@ -235,6 +238,10 @@ struct Controller: Controlling {
     func isLogging() async throws -> Bool {
         struct Reply: Decodable { var logging: Bool }
         return try await link.call("rail.state", timeout: 5, as: Reply.self).logging
+    }
+    func httpProxy() async throws -> Int {
+        struct Reply: Decodable { var httpProxy: Int }
+        return try await link.call("rail.state", timeout: 5, as: Reply.self).httpProxy
     }
     func setLogging(_ on: Bool) async throws { try await link.call("rail.log", ["on": on]) as Data }
     func setCapturing(_ on: Bool) async throws { try await link.call("rail.capture", ["on": on]) as Data }

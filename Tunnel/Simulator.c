@@ -8,4 +8,5 @@ uint64_t concord_open_callback(bool (*deliver)(void *, const uint8_t *, size_t),
 int32_t concord_send(uint64_t session, const uint8_t *data, size_t length) { return -1; }
 void concord_close(uint64_t session) {}
 uint64_t concord_adopt_fd(int32_t fd) { return 0; }
+void rail_options(bool drop_stun, uint8_t udp_fallback) {}
 #endif

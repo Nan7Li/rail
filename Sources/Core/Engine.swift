@@ -69,6 +69,7 @@ struct Engine: Sendable {
         var tailscale: CoreSettings.Tailscale?
         var mitm: Mitm?
         var extra: CoreSettings.Extra?
+        var fingerprint: String?
     }
 
     /// `keep` is the JSON from `CoreSettings.keep`.

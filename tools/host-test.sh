@@ -10,6 +10,7 @@ for _ in $(seq 40); do grep -q "^ready\|^error" "$dir/log" && break; sleep .25; 
 node tools/host-test.mjs || { tail -40 "$dir/log"; exit 1; }
 # What the system got to see between on and off.
 sleep 2; /usr/bin/log show --last 3m --style compact --predicate 'subsystem == "io.github.nan7li.rail"' > "$dir/system"; tail -25 "$dir/system" | cut -c1-200
+grep -q "memory [0-9.]* MB, at most [0-9.]* MB" "$dir/system"
 grep -q "log on" "$dir/system" && grep -q "tailscale stopped" "$dir/system"
 [ "$(grep -c "localhost" "$dir/system")" -ge 8 ]
 # Without the app only a saved configuration starts.

@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
-        with: {path: build/core, key: "concord-${{ matrix.target }}-${{ hashFiles('tools/concord.sh') }}"}
+        with: {path: build/core, key: "concord-${{ matrix.target }}-${{ hashFiles('tools/concord.sh', 'tools/concord.patch') }}"}
       - run: bash tools/concord.sh ${{ matrix.target }}
   test:
     needs: core
@@ -43,7 +43,7 @@ jobs:
         if: matrix.test == 'live-test'
         run: node tools/strings.mjs --check && node --test tools/engine-test.mjs
       - uses: actions/cache@v4
-        with: {path: build/core, key: "concord-host-${{ hashFiles('tools/concord.sh') }}"}
+        with: {path: build/core, key: "concord-host-${{ hashFiles('tools/concord.sh', 'tools/concord.patch') }}"}
       - run: bash tools/${{ matrix.test }}.sh
   frames:
     if: ${{ inputs.frames }}
@@ -67,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
-        with: {path: build/core, key: "concord-ios-${{ hashFiles('tools/concord.sh') }}"}
+        with: {path: build/core, key: "concord-ios-${{ hashFiles('tools/concord.sh', 'tools/concord.patch') }}"}
       - name: Build the core
         run: |
           { brew install xcodegen || { sleep 20; brew install xcodegen; }; } > /dev/null & tool=$!

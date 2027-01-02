@@ -221,12 +221,11 @@ struct NetworkView: View {
                 TextEditor(text: $hosts).code().frame(minHeight: 70).accessibilityLabel(L("域名映射"))
             } header: { Text(L("域名映射")) } footer: { Text(L("把域名指到固定的地址或另一個域名。一行一個，例如 nas.home 192.168.1.2。")) }
             Section { Toggle(L("識別連線的域名（SNI）"), isOn: extra(\.sniff)) } footer: { Text(L("只有 IP 的連線，也能按域名規則分流。")) }
-            Section { Toggle(L("阻擋 QUIC"), isOn: extra(\.blockQUIC)) } footer: { Text(L("App 會改用 TCP。節點的 UDP 不穩定時可以開啟。")) }
             Section { Toggle(L("切換節點時關閉連線"), isOn: extra(\.closeOnSwitch)) } footer: { Text(L("經過這個代理組的舊連線會立即改用新節點。")) }
             Section {
                 Picker("IPv6", selection: $draft.ipv6) { Text(L("跟隨訂閱")).tag(Bool?.none); Text(L("開啟")).tag(Bool?.some(true)); Text(L("關閉")).tag(Bool?.some(false)) }
-                LabeledContent(L("區域網端口")) { TextField("7890", text: $port).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
-            } footer: { Text(L("端口只在「允許區域網連接」開啟時使用。")) }
+                LabeledContent(L("本機端口")) { TextField("7890", text: $port).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
+            } footer: { Text(L("端口只在開啟「允許區域網連接」或 HTTP 代理時使用。")) }
             Section {
                 Picker(L("日誌級別"), selection: $draft.logLevel) {
                     Text(L("跟隨訂閱")).tag(String?.none)
@@ -263,6 +262,76 @@ struct NetworkView: View {
         return next
     }
     private func save() async { guard let next else { return }; busy = true; _ = await session.setSettings(next); busy = false }
+}
+
+// MARK: UDP
+
+struct UDPView: View {
+    @Environment(Session.self) private var session
+    @State private var busy = false
+
+    /// Every switch counts at once; one that the core refuses jumps back.
+    private func change(_ action: (inout CoreSettings) -> Void) {
+        var next = session.settings
+        action(&next)
+        busy = true
+        Task { _ = await session.setSettings(next); busy = false }
+    }
+
+    var body: some View {
+        Form {
+            Group {
+                Section {
+                    Toggle(L("直連時丟棄 STUN"), isOn: Binding { session.settings.dropSTUN ?? false } set: { on in change { $0.dropSTUN = on ? true : nil } })
+                } footer: { Text(L("網頁的 WebRTC 用 STUN 查你的真實 IP。開啟後，直連的 STUN 不會發出去；走直連的語音和視訊通話可能因此接不通。")) }
+                Section {
+                    Picker(L("UDP 回落策略"), selection: Binding { session.settings.udpFallback } set: { new in change { $0.udpFallback = new } }) {
+                        Text(L("繼續匹配規則")).tag(CoreSettings.UDPFallback?.none)
+                        Text("REJECT").tag(CoreSettings.UDPFallback?.some(.reject))
+                        Text("DIRECT").tag(CoreSettings.UDPFallback?.some(.direct))
+                    }
+                } footer: { Text(L("規則選中的節點不支援 UDP 時怎麼辦。繼續匹配規則時，後面都沒有合適的規則就會直連，對方會看到你的真實 IP；不想這樣就選 REJECT。")) }
+                Section {
+                    Toggle(L("阻擋 QUIC"), isOn: Binding { session.settings.extra?.blockQUIC ?? false } set: { on in change { var extra = $0.extra ?? .init(); extra.blockQUIC = on; $0.extra = extra } })
+                } footer: { Text(L("App 會改用 TCP。節點的 UDP 不穩定時可以開啟。")) }
+            }
+            .disabled(busy)
+        }
+        .settings("UDP")
+    }
+}
+
+// MARK: TLS
+
+struct FingerprintView: View {
+    @Environment(Session.self) private var session
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section { row(nil, L("跟隨節點")); row("none", L("不模擬")) } footer: { Text(L("預設用每個節點自己的設定。")) }
+            Section { row("chrome", "Chrome (X25519MLKEM768)"); row("chrome120", "Chrome 120") } header: { Text("Chrome") } footer: { Text(L("所有用 TLS 的節點都有效。")) }
+            Section { row("safari", "Safari (X25519MLKEM768)"); row("ios", "Safari iOS"); row("firefox", "Firefox (X25519MLKEM768)") } header: { Text("REALITY") } footer: {
+                Text(L("只有 REALITY 節點能完整模擬這幾種，其他 TLS 節點會改用 Chrome。由 proxy-providers 下載的節點不受這一頁影響。"))
+            }
+        }
+        .disabled(busy)
+        .settings(L("TLS 指紋"))
+    }
+
+    private func row(_ value: String?, _ title: String) -> some View {
+        let isOn = session.settings.fingerprint == value
+        return Button {
+            guard !isOn else { return }
+            var next = session.settings
+            next.fingerprint = value
+            busy = true
+            Task { _ = await session.setSettings(next); busy = false }
+        } label: {
+            HStack { Text(title).foregroundStyle(Style.text); Spacer(); if isOn { Image(systemName: "checkmark").foregroundStyle(Style.accent) } }.contentShape(.rect)
+        }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
 }
 
 // MARK: Lists

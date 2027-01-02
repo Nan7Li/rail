@@ -59,6 +59,11 @@ test('scripts', () => {
   assert.deepEqual(r.config.rules.slice(0, 2), ['DOMAIN,p.com,DIRECT', 'DOMAIN,z.com,DIRECT']); assert.match(r.log[0], /^n .*"i"/)
   for (const [code, why] of [['var a', /main/], ['function main(){}', /plain data/], ['async function main(c){return c}', /plain data/], ['function main(c){c.a=undefined;return c}', /undefined/], ['function main(){throw Error("boom")}', /boom/]]) assert.throws(() => run([], { scripts: [code] }), why)
 })
+test('one TLS fingerprint for all nodes', () => {
+  const nodes = ['proxies:', '  - {name: T, type: trojan, server: a.test, port: 1, password: p, client-fingerprint: firefox}', '  - {name: V, type: vless, server: a.test, port: 1, uuid: u, tls: true}', '  - {name: P, type: vmess, server: a.test, port: 1, uuid: u}', '  - {name: S, type: ss, server: a.test, port: 1, password: p, cipher: x}', "rules: ['MATCH,T']"].join('\n')
+  const of = fingerprint => JSON.parse(call('compile', { source: nodes, name: '', id: '', fingerprint }).payload).proxies.map(p => p['client-fingerprint'])
+  assert.deepEqual(of(undefined), ['firefox', undefined, undefined, undefined]); assert.deepEqual(of('chrome'), ['chrome', 'chrome', undefined, undefined]); assert.deepEqual(of('none'), [undefined, undefined, undefined, undefined])
+})
 test('links', () => {
   const b = t => Buffer.from(t).toString('base64'), one = l => { const r = call('importText', { text: l }); return JSON.parse(call('compile', { source: r.text, name: '', id: '' }).payload).proxies[0] }
   assert.deepEqual(one(`ss://${b('aes-128-gcm:pa:ss')}@h.test:8388#%E9%A6%99%E6%B8%AF`), { name: '香港', type: 'ss', server: 'h.test', port: 8388, udp: true, cipher: 'aes-128-gcm', password: 'pa:ss' })

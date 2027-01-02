@@ -302,6 +302,14 @@ var engine = (() => {
       root.hosts = { ...(isMap(root.hosts) ? root.hosts : {}), [name]: values.length > 1 ? values : values[0] }
     }
   }
+  /** Makes the TLS of every node look like one client's. The nodes of a provider are only known to the core, which has no override for this. */
+  function setFingerprint(root, name, warnings) {
+    for (const p of list(root, 'proxies')) {
+      if (!(isMap(p['reality-opts']) || ['trojan', 'anytls'].includes(p.type) || (['vmess', 'vless'].includes(p.type) && p.tls))) continue
+      if (name === 'none') delete p['client-fingerprint']; else p['client-fingerprint'] = name
+    }
+    if (Object.keys(root['proxy-providers'] || {}).length) warnings.push('the TLS fingerprint does not change the nodes of proxy-providers')
+  }
   /** The policy that catches everything else. */
   function mainTarget(root) {
     const last = [...list(root, 'rules')].reverse().find(r => /^MATCH,/i.test(r))
@@ -320,7 +328,7 @@ var engine = (() => {
     }
   }
 
-  /** input: { source, name, id, pipelines: [text], scripts: [text], pins: [rule], sets, dns, tailscale, mitm, extra, keep: {key: value} } */
+  /** input: { source, name, id, pipelines: [text], scripts: [text], pins: [rule], sets, dns, tailscale, mitm, extra, fingerprint, keep: {key: value} } */
   function compile(input) {
     const log = [], warnings = [], context = { name: input.name, id: input.id }
     let root = loadConfig(input.source)
@@ -331,6 +339,7 @@ var engine = (() => {
     if (input.dns) addDNS(root, input.dns)
     if (input.tailscale) addTailscale(root, input.tailscale)
     if (input.extra) addExtra(root, input.extra, warnings)
+    if (input.fingerprint) setFingerprint(root, input.fingerprint, warnings)
     prependRules(root, ruleList(input.pins || [], 'pins'))
     // How the core can be reached is not up to a subscription: it keeps what it has now.
     if (input.mitm && input.mitm.on) addMitm(root, input.mitm)

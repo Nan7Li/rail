@@ -12,10 +12,14 @@ xcodebuild -project Rail.xcodeproj -scheme Rail -configuration Debug -destinatio
 wait $boot
 xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Rail.app
 bad=0
+memory() { sudo footprint -p "$pid" | grep -oE "Footprint: [0-9.]+ [KMG]B|phys_footprint_peak: .*" | tr "\n" " " || true; }
 for page in home proxies profiles more $(sed -n "s/^    case \(requests, .*\)/\1/p" Sources/App/MoreView.swift | tr -d ,); do
   case $page in home|proxies|profiles|more) open=(-tab $page);; *) open=(-tab more -page $page);; esac
   pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail "${open[@]}" -demo | awk '{print $2}')
   sleep 2.5
-  if kill -0 "$pid" 2>/dev/null; then echo "$page opens"; else echo "error: $page closed the app"; bad=1; fi
+  if kill -0 "$pid" 2>/dev/null; then echo "$page opens, $(memory)"; else echo "error: $page closed the app"; bad=1; fi
 done
+# The home page with live numbers must not grow with the time it is open.
+pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab home -demo | awk '{print $2}')
+for s in 5 30 60; do sleep $((s - ${last:-0})); last=$s; echo "home after $s s: $(memory)"; done
 exit $bad

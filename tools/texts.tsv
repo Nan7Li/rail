@@ -293,8 +293,6 @@ App 會改用 TCP。節點的 UDP 不穩定時可以開啟。	App 会改用 TCP�
 經過這個代理組的舊連線會立即改用新節點。	经过这个代理组的旧连接会立即改用新节点。	Old connections through the group move to the new node at once.
 跟隨訂閱	跟随订阅	As in the subscription
 開啟	开启	On
-區域網端口	局域网端口	LAN port
-端口只在「允許區域網連接」開啟時使用。	端口只在“允许局域网连接”开启时使用。	The port is only used while LAN connections are allowed.
 日誌級別	日志级别	Log level
 統一延遲	统一延迟	Unified delay
 統一延遲會去掉建立連線的時間，讓不同協議的延遲可以互相比較。	统一延迟会去掉建立连接的时间，让不同协议的延迟可以互相比较。	Unified delay leaves out the time to connect, so that different protocols can be compared.
@@ -562,3 +560,21 @@ Tailscale 設定	Tailscale 设置	Tailscale settings
 寫到系統日誌？	写到系统日志？	Write to the system log?
 用 USB 連接並已信任的電腦，可以看到 Rail 連了哪些網站。斷開 VPN 後會自動關閉。	用 USB 连接并已信任的电脑，可以看到 Rail 连了哪些网站。断开 VPN 后会自动关闭。	A trusted computer on the USB cable can see which sites Rail connects to. It turns off when the VPN disconnects.
 走代理的網站由節點那邊查詢 DNS，不會出現在這裡。這裡只有 Rail 自己查詢的域名，例如直連的網站和節點的伺服器。	走代理的网站由节点那边查询 DNS，不会出现在这里。这里只有 Rail 自己查询的域名，例如直连的网站和节点的服务器。	The node looks up sites that go through a proxy, so they do not appear here. This lists only what Rail looks up itself, such as sites reached directly and the servers of nodes.
+QUIC、STUN，以及節點不支援 UDP 時怎麼辦。	QUIC、STUN，以及节点不支持 UDP 时怎么办。	QUIC, STUN, and what happens when a node cannot carry UDP.
+節點的 TLS 連線看起來像哪個瀏覽器。	节点的 TLS 连接看起来像哪个浏览器。	Which browser the TLS connections of nodes look like.
+代理模式	代理模式	Proxy mode
+HTTP 代理 + TUN	HTTP 代理 + TUN	HTTP proxy + TUN
+端口 {0} 打不開，可能被其他 App 佔用，現在只用 TUN。可以在「網絡設定」換一個端口。	端口 {0} 打不开，可能被其他 App 占用，现在只用 TUN。可以在「网络设置」换一个端口。	Port {0} could not be opened. Another app may be using it, so only TUN is active. You can choose another port in Network settings.
+TUN 接管所有流量。加上 HTTP 代理後，網頁等 HTTP 連線直接把域名交給 Rail，其他流量仍走 TUN；有些 App 看到代理會拒絕使用。	TUN 接管所有流量。加上 HTTP 代理后，网页等 HTTP 连接直接把域名交给 Rail，其他流量仍走 TUN；有些 App 看到代理会拒绝使用。	TUN takes all traffic. With the HTTP proxy, web pages and other HTTP connections hand their host names straight to Rail, and everything else still uses TUN. Some apps refuse to work when they see a proxy.
+本機端口	本机端口	Local port
+端口只在開啟「允許區域網連接」或 HTTP 代理時使用。	端口只在开启「允许局域网连接」或 HTTP 代理时使用。	The port is only used with LAN access or the HTTP proxy.
+直連時丟棄 STUN	直连时丢弃 STUN	Drop direct STUN
+網頁的 WebRTC 用 STUN 查你的真實 IP。開啟後，直連的 STUN 不會發出去；走直連的語音和視訊通話可能因此接不通。	网页的 WebRTC 用 STUN 查你的真实 IP。开启后，直连的 STUN 不会发出去；走直连的语音和视频通话可能因此接不通。	WebRTC in web pages uses STUN to find your real IP. When this is on, direct STUN is not sent; voice and video calls that connect directly may fail.
+UDP 回落策略	UDP 回落策略	UDP fallback
+繼續匹配規則	继续匹配规则	Next matching rule
+規則選中的節點不支援 UDP 時怎麼辦。繼續匹配規則時，後面都沒有合適的規則就會直連，對方會看到你的真實 IP；不想這樣就選 REJECT。	规则选中的节点不支持 UDP 时怎么办。继续匹配规则时，后面都没有合适的规则就会直连，对方会看到你的真实 IP；不想这样就选 REJECT。	What happens when the node chosen by a rule cannot carry UDP. With the next matching rule, traffic goes out directly if no later rule fits, and the other side sees your real IP. Choose REJECT to avoid that.
+跟隨節點	跟随节点	As each node says
+不模擬	不模拟	No imitation
+預設用每個節點自己的設定。	默认用每个节点自己的设置。	By default every node uses its own setting.
+所有用 TLS 的節點都有效。	所有用 TLS 的节点都有效。	Works for every node with TLS.
+只有 REALITY 節點能完整模擬這幾種，其他 TLS 節點會改用 Chrome。由 proxy-providers 下載的節點不受這一頁影響。	只有 REALITY 节点能完整模拟这几种，其他 TLS 节点会改用 Chrome。由 proxy-providers 下载的节点不受这一页影响。	Only REALITY nodes can imitate these fully; other TLS nodes use Chrome instead. Nodes downloaded by proxy-providers are not affected by this page.

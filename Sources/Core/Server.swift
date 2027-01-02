@@ -55,24 +55,41 @@ struct CoreSettings: Codable, Equatable, Sendable {
     var mitm: Mitm?
     var routes: Routes?
     var extra: Extra?
+    /// Apps that know HTTP proxies get one beside the tunnel.
+    var httpProxy: Bool?
+    var dropSTUN: Bool?
+    /// Nil goes on with the next rule, like other Clash cores.
+    var udpFallback: UDPFallback?
+    /// What the TLS of every node looks like: a name of the core, or "none". Nil leaves it to each node.
+    var fingerprint: String?
+
+    enum UDPFallback: String, Codable, CaseIterable, Sendable { case reject, direct }
+    /// The port that is open while something uses it.
+    var localPort: Int { port ?? Self.lanPort }
 
     var usedDNS: DNS? { dnsOn == true ? dns.flatMap { $0.servers.isEmpty ? nil : $0 } : nil }
     var usedTailscale: Tailscale? { tailscaleOn == true ? tailscale ?? .init() : nil }
 
     /// For the engine's `keep`. A port of zero stays closed; apps on the phone use the tunnel, not a port.
     var keep: String {
-        var value: [String: Any] = ["mode": mode.rawValue, "allow-lan": allowLan, "bind-address": "*", "mixed-port": allowLan ? port ?? Self.lanPort : 0]
+        var value: [String: Any] = ["mode": mode.rawValue, "allow-lan": allowLan, "bind-address": "*", "mixed-port": allowLan || httpProxy == true ? localPort : 0]
         for key in ["port", "socks-port", "redir-port", "tproxy-port"] { value[key] = 0 }
         if let ipv6 { value["ipv6"] = ipv6 }
         if let logLevel { value["log-level"] = logLevel }
         if let unifiedDelay { value["unified-delay"] = unifiedDelay }
+        // For the extension, which takes it out again. Null removes what a subscription wrote there.
+        var rail: [String: Any] = [:]
+        if httpProxy == true { rail["httpProxy"] = localPort }
+        if dropSTUN == true { rail["dropSTUN"] = true }
+        if let udpFallback { rail["udpFallback"] = udpFallback.rawValue }
+        value["rail"] = rail.isEmpty ? NSNull() : rail
         return String(decoding: try! JSONSerialization.data(withJSONObject: value), as: UTF8.self)
     }
 
     mutating func apply(_ change: ConfigChange) {
         switch change {
         case .mode(let mode): self.mode = mode
-        case .allowLan(let on, _): allowLan = on
+        case .allowLan(let on, _, _): allowLan = on
         case .ipv6(let on): ipv6 = on
         }
     }

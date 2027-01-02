@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import net from 'node:net'
 import http from 'node:http'
+import dgram from 'node:dgram'
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function session(secret = 'test') {
   const socket = net.connect(19091, '127.0.0.1'), waiting = new Map(), events = []
@@ -17,13 +18,13 @@ const config = (extra = {}) => JSON.stringify({ 'mixed-port': 17890, 'external-c
 const stranger = session('wrong'); await new Promise((r, no) => { stranger.socket.on('close', r); setTimeout(no, 3000, Error('a wrong secret was let in')).unref() })
 const a = session()
 await a.call('core.hello', { protocol: { min: 1, max: 1 }, client: { name: 'test', version: '0' } })
-assert.deepEqual(await a.call('rail.state'), { loaded: false, capturing: false, logging: false })
+assert.deepEqual(await a.call('rail.state'), { loaded: false, capturing: false, logging: false, httpProxy: 0 })
 await a.call('rail.load', { config: config() })
 // The core opens this port with the first configuration, a moment after it was accepted.
 for (let i = 0; i < 20; i++) { try { await fetch('http://127.0.0.1:19090/version'); break } catch { await wait(100) } }
 assert.equal((await fetch('http://127.0.0.1:19090/version')).status, 401)
 console.log('version', (await rest('/version')).body)
-assert.deepEqual(await a.call('rail.state'), { loaded: true, capturing: false, logging: false })
+assert.deepEqual(await a.call('rail.state'), { loaded: true, capturing: false, logging: false, httpProxy: 0 })
 for (const path of ['/configs', '/proxies', '/rules', '/providers/proxies', '/providers/rules', '/connections', '/dns/query?name=localhost&type=A']) { const r = await rest(path); console.log(path, r.status, r.body.slice(0, 330)) }
 assert.equal((await rest('/proxies/Main', { method: 'PUT', body: JSON.stringify({ name: 'P 1/香港' }) })).status, 204)
 // A wrong configuration is refused, and the running one stays with its selection.
@@ -60,6 +61,31 @@ let status; for (let i = 0; i < 40 && !(status = await a.call('rail.automation')
 assert.equal(status.events[0]?.selected, 'Good', JSON.stringify(status))
 await a.call('rail.revert', { id: status.events[0].id })
 assert.equal(JSON.parse((await rest('/proxies/Main')).body).now, 'Dead')
+// What a configuration has no keys for: STUN that leaves directly, UDP that a node cannot carry, and the HTTP proxy of the phone.
+const echo = dgram.createSocket('udp4').on('message', (m, from) => echo.send(m, from.port, from.address)); await new Promise(r => echo.bind(19095, '127.0.0.1', r))
+const stun = Buffer.concat([Buffer.from('000100002112a442', 'hex'), Buffer.alloc(12, 7)]), talk = Buffer.from('just some words that are long enough')
+// Whether it comes back through the core's SOCKS port.
+const returns = async payload => {
+  const control = net.connect(17890, '127.0.0.1'), next = () => new Promise((r, no) => { control.once('data', r); control.once('error', no) })
+  control.write(Buffer.from([5, 1, 0])); await next()
+  control.write(Buffer.from([5, 3, 0, 1, 0, 0, 0, 0, 0, 0])); const reply = await next(); assert.equal(reply[1], 0)
+  const own = dgram.createSocket('udp4'), head = Buffer.from([0, 0, 0, 1, 127, 0, 0, 1, 19095 >> 8, 19095 & 255])
+  const back = await new Promise(r => { own.on('message', m => r(m.subarray(10).equals(payload))); own.send(Buffer.concat([head, payload]), reply.readUInt16BE(reply.length - 2), '127.0.0.1'); setTimeout(r, 1500, false) })
+  own.close(); control.destroy(); return back
+}
+const plain = { proxies: [{ name: 'NoUDP', type: 'http', server: '127.0.0.1', port: 19094 }], 'proxy-groups': [{ name: 'Main', type: 'select', proxies: ['NoUDP'] }] }
+const results = async (rail, rule) => { await a.call('rail.load', { config: config({ ...plain, rules: ['MATCH,' + rule], ...(rail ? { rail } : {}) }) }); return Promise.all([talk, stun].map(returns)) }
+assert.deepEqual(await results(null, 'DIRECT'), [true, true])
+assert.deepEqual(await results({ dropSTUN: true }, 'DIRECT'), [true, false])
+assert.deepEqual(await results({ udpFallback: 'reject' }, 'Main'), [false, false])
+assert.deepEqual(await results({ udpFallback: 'direct' }, 'Main'), [true, true])
+assert.deepEqual(await results(null, 'Main'), [true, true])
+assert.equal((await a.call('rail.state')).httpProxy, 0)
+await results({ httpProxy: 17890 }, 'DIRECT'); assert.equal((await a.call('rail.state')).httpProxy, 17890)
+// A port that another program has is never given to the system.
+const other = net.createServer(s => s.destroy()); await new Promise(r => other.listen(19096, '127.0.0.1', r))
+await a.call('rail.load', { config: config({ 'mixed-port': 19096, rail: { httpProxy: 19096 } }) }); assert.equal((await a.call('rail.state')).httpProxy, 0)
+await a.call('rail.load', { config: config() }); other.close(); echo.close()
 console.log('tailscale', JSON.stringify(await a.raw('mesh.status', { network: 'tailscale' })))
 const usage = await a.call('rail.usage'); console.log('usage', JSON.stringify(usage))
 assert.ok(usage.all.down > 0 && usage.today.down === usage.all.down && usage.all.direct > 0)

@@ -11,3 +11,5 @@ uint64_t concord_open_callback(bool (*_Nonnull deliver)(void *_Nullable context,
 int32_t concord_send(uint64_t session, const uint8_t *_Nullable data, size_t length);
 void concord_close(uint64_t session);
 uint64_t concord_adopt_fd(int32_t fd);
+/// From tools/concord.patch. `udp_fallback`: 1 rejects, 2 goes out directly, 0 goes on with the next rule.
+void rail_options(bool drop_stun, uint8_t udp_fallback);

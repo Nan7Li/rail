@@ -1,0 +1,121 @@
+diff --git a/bins/ios/src/abi.rs b/bins/ios/src/abi.rs
+index c1c78f1..e2928e0 100644
+--- a/bins/ios/src/abi.rs
++++ b/bins/ios/src/abi.rs
+@@ -71,6 +71,12 @@ pub extern "C" fn concord_memory_pressure(level: i32) {
+     }));
+ }
+ 
++/// Added by Rail: see `concord_common::rail`. Takes effect for the next datagram and the next flow.
++#[unsafe(no_mangle)]
++pub extern "C" fn rail_options(drop_stun: bool, udp_fallback: u8) {
++    concord_common::rail::set(drop_stun, udp_fallback);
++}
++
+ #[cfg(test)]
+ mod tests {
+     use concord_engine::MemoryBudget;
+diff --git a/bins/ios/src/lib.rs b/bins/ios/src/lib.rs
+index 13f19a8..68e4d9f 100644
+--- a/bins/ios/src/lib.rs
++++ b/bins/ios/src/lib.rs
+@@ -24,4 +24,4 @@ pub static MALLOC_CONF: Option<&'static libc::c_char> = Some({
+     unsafe { &*c"narenas:2,dirty_decay_ms:0,muzzy_decay_ms:0,tcache:false".as_ptr() }
+ });
+ 
+-pub use abi::{ConcordIosOptions, concord_memory_pressure, concord_start};
++pub use abi::{ConcordIosOptions, concord_memory_pressure, concord_start, rail_options};
+diff --git a/crates/common/src/lib.rs b/crates/common/src/lib.rs
+index 0fcae3f..64350c1 100644
+--- a/crates/common/src/lib.rs
++++ b/crates/common/src/lib.rs
+@@ -19,6 +19,7 @@ pub mod options;
+ pub mod plugin;
+ pub mod pressure;
+ pub mod quota;
++pub mod rail;
+ pub mod redirect;
+ mod rule_kind;
+ pub mod seen;
+diff --git a/crates/common/src/rail.rs b/crates/common/src/rail.rs
+new file mode 100644
+index 0000000..ce4c25d
+--- /dev/null
++++ b/crates/common/src/rail.rs
+@@ -0,0 +1,29 @@
++//! Added by Rail (github.com/Nan7Li/rail): two switches of its settings that a profile has no keys for.
++
++use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
++
++static DROP_STUN: AtomicBool = AtomicBool::new(false);
++static UDP_FALLBACK: AtomicU8 = AtomicU8::new(0);
++
++/// `udp_fallback`: 1 rejects, 2 goes out directly, anything else goes on with the next rule.
++pub fn set(drop_stun: bool, udp_fallback: u8) {
++    DROP_STUN.store(drop_stun, Ordering::Relaxed);
++    UDP_FALLBACK.store(udp_fallback, Ordering::Relaxed);
++}
++
++/// What takes UDP that the matched node cannot carry; `None` goes on with the next rule.
++pub fn udp_fallback() -> Option<&'static str> {
++    match UDP_FALLBACK.load(Ordering::Relaxed) {
++        1 => Some("REJECT"),
++        2 => Some("DIRECT"),
++        _ => None,
++    }
++}
++
++/// Whether a datagram that leaves directly is STUN (RFC 8489, section 5) and is to be dropped.
++pub fn drops(payload: &[u8]) -> bool {
++    DROP_STUN.load(Ordering::Relaxed)
++        && payload.len() >= 20
++        && payload.first().is_some_and(|first| first & 0xc0 == 0)
++        && payload.get(4..8) == Some(&[0x21, 0x12, 0xa4, 0x42])
++}
+diff --git a/crates/net/src/udp.rs b/crates/net/src/udp.rs
+index 3b4d683..29aa4f3 100644
+--- a/crates/net/src/udp.rs
++++ b/crates/net/src/udp.rs
+@@ -293,6 +293,10 @@ impl PacketSession for DirectPacketSession {
+         if self.closed.load(Ordering::Relaxed) {
+             return Poll::Ready(Err(io::Error::from(io::ErrorKind::BrokenPipe)));
+         }
++        // Taken, but never sent: the app believes that no server answers.
++        if concord_common::rail::drops(payload) {
++            return Poll::Ready(Ok(()));
++        }
+         match dst {
+             Address::Socket(addr) => self.poll_send_to(cx, payload, *addr),
+             Address::Domain(host, port) => match self.poll_name(cx, host) {
+@@ -355,6 +359,13 @@ impl PacketSession for DirectPacketSession {
+         if self.closed.load(Ordering::Relaxed) {
+             return Poll::Ready(Err(io::Error::from(io::ErrorKind::BrokenPipe)));
+         }
++        let stun = batch
++            .iter()
++            .position(|datagram| concord_common::rail::drops(datagram.payload));
++        if stun == Some(0) {
++            return Poll::Ready(Ok(1));
++        }
++        let batch = stun.and_then(|end| batch.get(..end)).unwrap_or(batch);
+         if UdpBatch::SENDS {
+             let same = batch
+                 .iter()
+diff --git a/crates/tunnel/src/route.rs b/crates/tunnel/src/route.rs
+index 104c3a4..f2faab0 100644
+--- a/crates/tunnel/src/route.rs
++++ b/crates/tunnel/src/route.rs
+@@ -559,8 +559,11 @@ async fn walk_rules<'a>(
+                     Resolved::Route(Route { udp: false, .. })
+                         if flow.meta.network == Network::Udp =>
+                     {
+-                        run.skip();
+-                        continue;
++                        let Some(fallback) = concord_common::rail::udp_fallback() else {
++                            run.skip();
++                            continue;
++                        };
++                        (fallback, look(fallback))
+                     }
+                     candidate => (target, candidate),
+                 };

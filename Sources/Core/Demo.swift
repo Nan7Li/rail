@@ -25,7 +25,7 @@ actor Demo: Controlling {
     func patch(_ change: ConfigChange) {
         switch change {
         case .mode(let mode): current.mode = mode.rawValue
-        case .allowLan(let on, _): current.allowLan = on
+        case .allowLan(let on, _, _): current.allowLan = on
         case .ipv6(let on): current.ipv6 = on
         }
     }
@@ -103,6 +103,7 @@ actor Demo: Controlling {
     func updateLists() {}
     private var logging = false
     func isLogging() -> Bool { logging }
+    func httpProxy() -> Int { 0 }
     func setLogging(_ on: Bool) { logging = on }
     private var capturing = true
     func isCapturing() -> Bool { capturing }

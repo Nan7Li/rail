@@ -15,13 +15,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         guard let port = values?["port"] as? Int, let secret = values?["secret"] as? String else { throw Failure(message: "no configuration") }
         // Once the tunnel is up, the system's resolver is the tunnel's own.
         let dns = Self.resolvers()
-        try await setTunnelNetworkSettings(Self.settings((values?["routes"] as? Data).flatMap { try? JSONDecoder().decode(Routes.self, from: $0) } ?? Routes()))
+        let routes = (values?["routes"] as? Data).flatMap { try? JSONDecoder().decode(Routes.self, from: $0) } ?? Routes()
+        try await setTunnelNetworkSettings(Self.settings(routes))
 
         let home = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "core")
         try prepare(home)
         // The app sends the configuration right after it started the tunnel; the system's own switch uses the saved one.
         guard let tunnel = Self.descriptor() else { throw Failure(message: "no tunnel descriptor") }
-        let host = CoreHost(home: home, port: port, secret: secret)
+        let host = CoreHost(home: home, port: port, secret: secret) { [weak self] in try await self?.setTunnelNetworkSettings(Self.settings(routes, proxy: $0)) }
         do { try await host.start(fresh: options?["app"] != nil, dns: dns, tunnel: tunnel) } catch {
             Logger().error("start: \(error.localizedDescription, privacy: .public)")
             throw Failure(message: error.localizedDescription)
@@ -40,7 +41,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func sleep() async { await host?.sleep() }
 
-    private static func settings(_ routes: Routes) -> NEPacketTunnelNetworkSettings {
+    private static func settings(_ routes: Routes, proxy: Int = 0) -> NEPacketTunnelNetworkSettings {
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
         // The same addresses as in CoreHost.
         settings.ipv4Settings = NEIPv4Settings(addresses: ["172.19.0.1"], subnetMasks: ["255.255.255.252"])
@@ -56,6 +57,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.dnsSettings = NEDNSSettings(servers: ["172.19.0.2"])
         settings.dnsSettings?.matchDomains = [""]
         settings.mtu = 4064
+        if proxy > 0 {
+            let server = NEProxyServer(address: "127.0.0.1", port: proxy), own = NEProxySettings()
+            (own.httpEnabled, own.httpsEnabled, own.httpServer, own.httpsServer) = (true, true, server, server)
+            own.excludeSimpleHostnames = true
+            // These stay with the tunnel, and the app itself is reached on the loopback.
+            own.exceptionList = ["localhost", "127.0.0.1", "*.local", "captive.apple.com"]
+            own.matchDomains = [""]
+            settings.proxySettings = own
+        }
         return settings
     }
 
