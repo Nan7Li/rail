@@ -57,12 +57,25 @@ extension Delay {
     }
 }
 
+/// A dot says how good it is, the words stay quiet so that the name next to them comes first.
+struct StateDot: View {
+    let text: String
+    let color: Color
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(text).font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1).contentTransition(.numericText())
+        }
+        .fixedSize().accessibilityElement(children: .combine)
+    }
+}
+
 struct DelayLabel: View {
     let delay: Delay
     var busy = false
     var body: some View {
         if busy { ProgressView().controlSize(.mini) } else {
-            Text(delay.label).font(.caption.monospacedDigit().weight(.medium)).foregroundStyle(Style.color(delay)).lineLimit(1)
+            StateDot(text: delay.label, color: Style.color(delay)).animation(.smooth(duration: 0.25), value: delay)
         }
     }
 }

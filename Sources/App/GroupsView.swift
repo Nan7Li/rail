@@ -105,7 +105,7 @@ private struct GroupCard: View {
             Text(group.name).font(.title3.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.85)
             Text(group.now ?? L("\(group.all?.count ?? 0) 個節點")).font(.subheadline).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle).padding(.top, 1)
         }
-        .padding(Space.card).frame(maxWidth: .infinity, minHeight: 106, alignment: .leading)
+        .padding(Space.card).frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
         .card()
         .contentShape(.rect(cornerRadius: Radius.card))
         .accessibilityElement(children: .combine)
@@ -119,8 +119,8 @@ private struct GroupState: View {
     var body: some View {
         let last = store.snapshot.route(from: group.name).last ?? group.name
         switch store.snapshot.nodes[last]?.type {
-        case "Direct": Text(L("直連")).font(.caption.weight(.medium)).foregroundStyle(Style.quiet)
-        case "Reject", "RejectDrop": Text(L("攔截")).font(.caption.weight(.medium)).foregroundStyle(Style.bad)
+        case "Direct": StateDot(text: L("直連"), color: Style.info)
+        case "Reject", "RejectDrop": StateDot(text: L("攔截"), color: Style.faint)
         default: DelayLabel(delay: store.delay(of: group.name), busy: store.testing.contains(last))
         }
     }
