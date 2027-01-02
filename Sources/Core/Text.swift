@@ -23,4 +23,7 @@ struct LocalizedKey: ExpressibleByStringInterpolation {
     }
 }
 
-func L(_ text: LocalizedKey) -> String { text.fill(Bundle.main.localizedString(forKey: text.key, value: text.key, table: nil)) }
+/// Where the translations are. The tunnel sets it to the language of the app.
+nonisolated(unsafe) var texts = Bundle.main
+
+func L(_ text: LocalizedKey) -> String { text.fill(texts.localizedString(forKey: text.key, value: text.key, table: nil)) }

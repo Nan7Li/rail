@@ -60,6 +60,12 @@ await a.call('rail.load', { selection: { Main: 'Dead' }, config: config({ proxie
 await a.call('rail.setAutomation', { failover: { on: true, group: '', threshold: 2, cooldown: 60, interval: 1 }, scenes: [] })
 let status; for (let i = 0; i < 40 && !(status = await a.call('rail.automation')).events.length; i++) await wait(500)
 assert.equal(status.events[0]?.selected, 'Good', JSON.stringify(status))
+// The switch is in the history, also while nobody wants to be told.
+await a.call('rail.setNotices', { on: [], language: 'zh-Hant' })
+const noted = async () => a.call('rail.notices'), notices = await noted()
+assert.deepEqual(notices.kinds, ['group', 'script', 'resource', 'network'])
+assert.deepEqual(notices.entries.filter(n => n.event === 'failover').map(n => [n.name, n.from, n.to, n.told]), [['Main', 'Dead', 'Good', false]])
+await a.call('rail.clearNotices'); assert.deepEqual((await noted()).entries, [])
 await a.call('rail.revert', { id: status.events[0].id })
 assert.equal(JSON.parse((await rest('/proxies/Main')).body).now, 'Dead')
 // What a configuration has no keys for: STUN that leaves directly, UDP that a node cannot carry, and the HTTP proxy of the phone.

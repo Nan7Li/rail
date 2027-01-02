@@ -36,11 +36,15 @@ final class CoreClient: @unchecked Sendable {
     private lazy var session = CoreSession { [weak self] in self?.take($0) }
     /// Gets the data of every subscription.
     var event: @Sendable (Any) -> Void = { _ in }
+    /// The core ended a subscription, because too much was waiting. Ask again to go on.
+    var lost: @Sendable () -> Void = {}
 
     private func take(_ data: Data) {
         guard let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         if message["method"] as? String == "$/event" {
-            guard let params = message["params"] as? [String: Any], let data = params["data"] else { return }
+            guard let params = message["params"] as? [String: Any] else { return }
+            if params["resync"] as? Bool == true { return lost() }
+            guard let data = params["data"] else { return }
             event(data)
             // The core stops after a few batches that nobody confirmed. Not from its own thread.
             if let sub = params["sub"], let more = try? JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "method": "$/credit", "params": ["sub": sub, "n": 1]]) {

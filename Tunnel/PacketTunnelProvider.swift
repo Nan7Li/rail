@@ -1,5 +1,6 @@
 import Network
 import NetworkExtension
+import UserNotifications
 import os
 
 /// The VPN itself. The core reads packets from the system's tunnel and the app talks to it on this phone's loopback.
@@ -22,7 +23,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try prepare(home)
         // The app sends the configuration right after it started the tunnel; the system's own switch uses the saved one.
         guard let tunnel = Self.descriptor() else { throw Failure(message: "no tunnel descriptor") }
-        let host = CoreHost(home: home, port: port, secret: secret) { [weak self] in try await self?.setTunnelNetworkSettings(Self.settings(routes, proxy: $0, around: $1)) }
+        let host = CoreHost(home: home, port: port, secret: secret, post: Self.show) { [weak self] in try await self?.setTunnelNetworkSettings(Self.settings(routes, proxy: $0, around: $1)) }
         do { try await host.start(fresh: options?["app"] != nil, dns: dns, tunnel: tunnel, answered: routes.answered, refuseV6: routes.refuseV6 == true) } catch {
             Logger().error("start: \(error.localizedDescription, privacy: .public)")
             throw Failure(message: error.localizedDescription)
@@ -92,6 +93,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }
 
+    /// Without a sound. The system keeps the permission that the app asked for.
+    @Sendable private static func show(_ alert: NoticeBook.Alert) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return false }
+        let content = UNMutableNotificationContent()
+        (content.title, content.body) = (alert.title, alert.text)
+        return (try? await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil))) != nil
+    }
+
     private func watch() {
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self, path.status == .satisfied else { return }
@@ -102,6 +112,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             let kind = below.type == .wifi ? "wifi" : below.type == .cellular ? "cellular" : ""
             Task {
                 await host.automation.networkIs(kind)
+                await host.notifier.networkIs(kind)
                 if changed { await host.networkChanged(interface: below.name, dns: Self.resolvers()) }
             }
         }

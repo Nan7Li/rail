@@ -13,12 +13,14 @@ actor Automation {
 
     private static let urls = ["https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204"]
     private let client: CoreClient, home: URL
+    /// Hears of every switch that was made here.
+    private let switched: @Sendable (Notice) -> Void
     private var options = Options(), events: [Event] = []
-    private var failures = 0, node = "", cursor = 0, switched = Date.distantPast
+    private var failures = 0, node = "", cursor = 0, lastSwitch = Date.distantPast
     private var network = "", sceneProblem = ""
     private var loop: Task<Void, Never>?, scene: Task<Void, Never>?
 
-    init(client: CoreClient, home: URL) { self.client = client; self.home = home }
+    init(client: CoreClient, home: URL, switched: @escaping @Sendable (Notice) -> Void = { _ in }) { self.client = client; self.home = home; self.switched = switched }
 
     func start() {
         if let data = try? Data(contentsOf: home.appending(path: "failover.json")) { events = (try? JSONDecoder().decode([Event].self, from: data)) ?? [] }
@@ -102,7 +104,7 @@ actor Automation {
         let alive = await measure(group.active, all: false) != nil
         if node != group.active { (node, failures) = (group.active, 0) }
         failures = alive ? 0 : failures + 1
-        guard failures >= policy.threshold, Date().timeIntervalSince(switched) >= Double(policy.cooldown), !group.members.isEmpty else { return }
+        guard failures >= policy.threshold, Date().timeIntervalSince(lastSwitch) >= Double(policy.cooldown), !group.members.isEmpty else { return }
         // Four in each round, the next four in the next one.
         var best: (name: String, delay: Int)?
         let round = (0..<min(4, group.members.count)).map { group.members[(cursor + $0) % group.members.count] }
@@ -112,17 +114,20 @@ actor Automation {
         guard let best, !Task.isCancelled, await target(group.name)?.active == group.active, (try? await select(best.name, in: group.name)) != nil else { return }
         events.insert(Event(id: UUID().uuidString, time: Int(Date().timeIntervalSince1970), group: group.name, previous: group.active, selected: best.name, failures: failures, reverted: false), at: 0)
         events = Array(events.prefix(24))
-        (failures, switched) = (0, Date())
+        (failures, lastSwitch) = (0, Date())
         save()
+        switched(Notice(.failover, name: group.name, from: group.active, to: best.name))
     }
 
     private func select(_ node: String, in group: String) async throws { try await client.call("proxy.select", ["group": group, "proxy": node]) }
+    private func now(_ group: String) async -> String? {
+        (await object("proxy.groups", ["group": group, "limit": 1])["groups"] as? [[String: Any]])?.first { $0["name"] as? String == group }?["now"] as? String
+    }
     private func save() { if let data = try? JSONEncoder().encode(events) { try? write(data, "failover.json") } }
 
     func revert(_ id: String) async throws {
         guard let event = events.first(where: { $0.id == id && !$0.reverted }) else { throw CoreSession.Failure(message: "no such event") }
-        let group = (await object("proxy.groups", ["group": event.group])["groups"] as? [[String: Any]])?.first { $0["name"] as? String == event.group }
-        guard group?["now"] as? String == event.selected else { throw CoreSession.Failure(message: "the group was changed since") }
+        guard await now(event.group) == event.selected else { throw CoreSession.Failure(message: "the group was changed since") }
         try await select(event.previous, in: event.group)
         if let index = events.firstIndex(where: { $0.id == id }) { events[index].reverted = true }
         save()
@@ -146,7 +151,11 @@ actor Automation {
             for scene in options.scenes where scene.network == kind {
                 do {
                     if !scene.mode.isEmpty { try await client.call("config.patch", ["mode": scene.mode]) }
-                    if !scene.group.isEmpty, !scene.node.isEmpty { try await select(scene.node, in: scene.group) }
+                    if !scene.group.isEmpty, !scene.node.isEmpty {
+                        let old = await now(scene.group)
+                        try await select(scene.node, in: scene.group)
+                        if old != scene.node { switched(Notice(.scene, name: scene.group, from: old ?? "", to: scene.node)) }
+                    }
                 } catch { problems.append(error.localizedDescription) }
             }
             sceneProblem = problems.joined(separator: "; ")
