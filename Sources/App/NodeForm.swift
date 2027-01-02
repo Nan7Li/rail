@@ -168,6 +168,7 @@ struct NodeForm: View {
     @State private var draft: NodeDraft
     @State private var error: String?
     @State private var busy = false
+    @State private var scanning = false
     private let old: PoolNode?
 
     init(_ node: PoolNode? = nil) { old = node; _draft = State(initialValue: node.map(NodeDraft.init) ?? NodeDraft()) }
@@ -193,7 +194,16 @@ struct NodeForm: View {
                 }
                 Section {
                     PasteButton(payloadType: String.self) { texts in if let text = texts.first { Task { @MainActor in await fill(text) } } }
+                    Button(L("掃描二維碼"), systemImage: "qrcode.viewfinder") { scanning = true }
                 } header: { Text(L("從連結填寫")) } footer: { Text(L("先複製節點連結，再按貼上，表單會自動填好。")) }
+            }
+            .sheet(isPresented: $scanning) {
+                ScanView { code in
+                    switch code {
+                    case .nodes(let text): Task { @MainActor in await fill(text) }
+                    case .subscription: error = L("這是訂閱的二維碼，請到「配置」頁掃描。")
+                    }
+                }
             }
             .navigationTitle(old == nil ? L("新增節點") : L("編輯節點")).navigationBarTitleDisplayMode(.inline)
             .onChange(of: draft.type) { _, type in if type != "vless", draft.security == .reality { draft.security = .tls } }

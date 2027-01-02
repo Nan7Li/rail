@@ -422,6 +422,13 @@ var engine = (() => {
         if (q.udp_relay_mode) p['udp-relay-mode'] = q.udp_relay_mode
         break
       }
+      case 'wireguard': case 'wg': {
+        p.type = 'wireguard'; p['private-key'] = need(decode(user)); p['public-key'] = need(q.publickey || q['public-key'])
+        const shared = q.presharedkey || q['pre-shared-key']; if (shared) p['pre-shared-key'] = shared
+        ownAddress(p, q.address || q.ip || ''); if (+q.mtu) p.mtu = +q.mtu
+        if (q.reserved) p.reserved = q.reserved.split(',').map(Number)
+        break
+      }
       case 'anytls': p.password = need(decode(user)); security(); break
       case 'socks5': case 'socks': {
         p.type = 'socks5'
@@ -431,6 +438,33 @@ var engine = (() => {
       default: fail(`'${scheme}' links are not supported`)
     }
     p.name = p.name || autoName(p)
+    return p
+  }
+  function ownAddress(p, text) {
+    for (const part of text.split(',').map(t => t.trim().replace(/\/\d+$/, '')).filter(Boolean)) p[part.includes(':') ? 'ipv6' : 'ip'] = part
+    if (!p.ip && !p.ipv6) fail('the WireGuard node has no address of its own')
+  }
+  /** The file a WireGuard or AmneziaWG server gives its clients. */
+  function wireguardFile(text) {
+    const own = {}, peer = {}; let part = null, peers = 0
+    for (const line of text.split(/\r?\n/).map(l => l.replace(/[#;].*$/, '').trim()).filter(Boolean)) {
+      if (/^\[interface\]$/i.test(line)) { part = own; continue }
+      if (/^\[peer\]$/i.test(line)) { part = ++peers > 1 ? null : peer; continue }
+      const i = line.indexOf('='); if (!part || i < 1) continue
+      const key = line.slice(0, i).trim().toLowerCase(), value = line.slice(i + 1).trim()
+      part[key] = part[key] ? part[key] + ',' + value : value
+    }
+    if (!own.privatekey || !peer.publickey || !peer.endpoint) fail('the WireGuard file is not complete')
+    const p = { name: '', type: 'wireguard', ...address(peer.endpoint), udp: true, 'private-key': own.privatekey, 'public-key': peer.publickey }
+    if (peer.presharedkey) p['pre-shared-key'] = peer.presharedkey
+    ownAddress(p, own.address || '')
+    if (+own.mtu) p.mtu = +own.mtu
+    if (+peer.persistentkeepalive) p['persistent-keepalive'] = +peer.persistentkeepalive
+    const amnezia = {}
+    for (const key of ['jc', 'jmin', 'jmax', 's1', 's2', 's3', 's4']) if (own[key]) amnezia[key] = +own[key]
+    for (const key of ['h1', 'h2', 'h3', 'h4', 'i1', 'i2', 'i3', 'i4', 'i5']) if (own[key]) amnezia[key] = own[key]
+    if (Object.keys(amnezia).length) p['amnezia-wg-option'] = amnezia
+    p.name = autoName(p)
     return p
   }
   function transport(p, kind, q) {
@@ -450,7 +484,8 @@ var engine = (() => {
     let links = isLinks(text) ? text : null
     if (!links) { const decoded = /^[\w+\/=\s-]+$/.test(text) ? utf8(text) : null; if (decoded && isLinks(decoded.trim())) links = decoded }
     let proxies, skipped = 0
-    if (links) {
+    if (/^\s*\[interface\]\s*$/im.test(text)) proxies = [wireguardFile(text)]
+    else if (links) {
       proxies = []
       for (const line of links.split(/\r?\n/).map(l => l.trim()).filter(Boolean)) { try { proxies.push(parseLink(line)) } catch (e) { skipped++; if (links.trim() === line) throw e } }
       if (!proxies.length) fail('none of the links can be used')

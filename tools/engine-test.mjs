@@ -75,6 +75,12 @@ test('links', () => {
   const enc = 'mlkem768x25519plus.native.0rtt.' + 'A'.repeat(43), e = one(`vless://id@h.test:443?encryption=${enc}&type=tcp&security=none#E`); assert.deepEqual([e.encryption, e.tls], [enc, undefined])
   const t = one('tuic://id:p%40w@h.test:443?congestion_control=bbr&udp_relay_mode=quic&alpn=h3&sni=s.test&allow_insecure=1#T'); assert.deepEqual([t.uuid, t.password, t['congestion-controller'], t['udp-relay-mode'], t.sni, t['skip-cert-verify']], ['id', 'p@w', 'bbr', 'quic', 's.test', true])
   assert.deepEqual([one('anytls://p@h.test:443?sni=s.test').password, one('anytls://p@h.test:443?sni=s.test').sni], ['p', 's.test'])
+  const file = '[Interface]\nPrivateKey = aK=\nAddress = 10.8.0.2/24, fd00::2/64\nDNS = 1.1.1.1\nJc = 4\nH1 = 5\n\n[Peer] # mine\nPublicKey = bK=\nPresharedKey = cK=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = h.test:51820\nPersistentKeepalive = 25\n'
+  const w = one(file); delete w.name
+  assert.deepEqual(w, { type: 'wireguard', server: 'h.test', port: 51820, udp: true, 'private-key': 'aK=', 'public-key': 'bK=', 'pre-shared-key': 'cK=', ip: '10.8.0.2', ipv6: 'fd00::2', 'persistent-keepalive': 25, 'amnezia-wg-option': { jc: 4, h1: '5' } })
+  assert.equal(call('nodes', { text: file }).nodes.length, 1)
+  const wl = one('wireguard://aK%3D@h.test:51820?publickey=bK%3D&address=10.0.0.2%2F32&mtu=1420#W'); assert.deepEqual([wl.name, wl['private-key'], wl['public-key'], wl.ip, wl.mtu], ['W', 'aK=', 'bK=', '10.0.0.2', 1420])
+  assert.throws(() => call('importText', { text: '[Interface]\nAddress = 10.0.0.2\n' }), /not complete/)
   const many = call('importText', { text: b('trojan://a@h.test:1#A\nfoo://x\ntrojan://b@h.test:2#A') })
   assert.deepEqual([many.nodes, many.skipped, many.groups], [2, 1, 2]); assert.match(many.text, /A 2/)
   for (const bad of ['', 'hello', '<html>', 'foo://x']) assert.throws(() => call('importText', { text: bad }), undefined, bad)

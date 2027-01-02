@@ -8,6 +8,7 @@ struct PoolView: View {
     @State private var search = ""
     @State private var chosen: [PoolNode] = []
     @State private var adding = false
+    @State private var scanning = false
     @State private var composing = false
 
     var body: some View {
@@ -26,7 +27,13 @@ struct PoolView: View {
         .surface()
         .navigationTitle(L("節點池")).navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, prompt: L("搜尋節點或協議")).autocorrectionDisabled()
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("新增節點")) } }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(L("掃描二維碼"))
+                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("新增節點"))
+            }
+        }
+        .background { Color.clear.scanner($scanning) }
         .safeAreaInset(edge: .bottom) {
             if !chosen.isEmpty {
                 Button { composing = true } label: { Text(L("用 \(chosen.count) 個節點組合配置")).font(.headline).foregroundStyle(Style.card).frame(maxWidth: .infinity, minHeight: 50) }

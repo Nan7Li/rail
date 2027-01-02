@@ -1,3 +1,5 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import XCTest
 @testable import RailCore
 
@@ -6,6 +8,36 @@ final class CoreTests: XCTestCase {
         let (a, b) = (Server.random(), Server.random())
         XCTAssertNotEqual(a.secret, b.secret); XCTAssertGreaterThan(a.secret.count, 24)
         XCTAssertEqual(Server(port: 1234, secret: "").url?.absoluteString, "http://127.0.0.1:1234")
+    }
+
+    func testScannedCodes() throws {
+        func web(_ name: String) -> ScannedCode { .subscription(name: name, url: "https://s.test/a?b=1") }
+        let base = Data("https://s.test/a?b=1".utf8).base64EncodedString()
+        XCTAssertEqual(ScannedCode(" https://s.test/a?b=1\n"), web(""))
+        XCTAssertEqual(ScannedCode("clash://install-config?url=https%3A%2F%2Fs.test%2Fa%3Fb%3D1&name=Me"), web("Me"))
+        XCTAssertEqual(ScannedCode("sing-box://import-remote-profile?url=https%3A%2F%2Fs.test%2Fa%3Fb%3D1#Me"), web("Me"))
+        XCTAssertEqual(ScannedCode("sub://\(base)#Me"), web("Me")); XCTAssertEqual(ScannedCode("shadowrocket://add/sub://\(base)#Me"), web("Me"))
+        let node = "vless://id@h.test:443?encryption=none#A"
+        XCTAssertEqual(ScannedCode(node), .nodes(node)); XCTAssertEqual(ScannedCode("[Interface]\nPrivateKey = a"), .nodes("[Interface]\nPrivateKey = a"))
+        let coded = Data(node.utf8).base64EncodedString(); XCTAssertEqual(ScannedCode(coded), .nodes(coded))
+        for other in ["", "hello", "WIFI:S:home;;", "weixin://a", "otpauth://totp/x?secret=1", "clash://install-config?url=file%3A%2F%2Fa"] { XCTAssertNil(ScannedCode(other), other) }
+        XCTAssertEqual(ScannedCode.first(of: ["hello", node, "trojan://p@h.test:1"]), .nodes(node + "\ntrojan://p@h.test:1"))
+        XCTAssertEqual(ScannedCode.first(of: [node, "https://s.test/a?b=1"]), web(""))
+    }
+
+    func testPicturesWithCodes() throws {
+        let context = CIContext()
+        // The second is as long as a node with a post-quantum key.
+        for text in ["trojan://p@h.test:443#A", "vless://id@h.test:443?encryption=" + String(repeating: "aZ3_", count: 450)] {
+            let filter = CIFilter.qrCodeGenerator(); filter.message = Data(text.utf8); filter.correctionLevel = "L"
+            let code = try XCTUnwrap(filter.outputImage).transformed(by: .init(scaleX: 8, y: 8)), page = code.extent.insetBy(dx: -80, dy: -80)
+            let light = code.composited(over: CIImage(color: .white).cropped(to: page))
+            for image in [light, light.applyingFilter("CIColorInvert")] {
+                let png = try XCTUnwrap(context.pngRepresentation(of: image, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!))
+                XCTAssertEqual(ScannedCode.texts(in: png), [text])
+            }
+        }
+        XCTAssertEqual(ScannedCode.texts(in: Data("no picture".utf8)), [])
     }
 
     func testOwnColoursCanBeRead() {

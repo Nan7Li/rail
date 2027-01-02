@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "用來連接你電腦或路由器上的 Mihomo 控制器。";
+"NSCameraUsageDescription" = "用來掃描節點和訂閱的二維碼。";

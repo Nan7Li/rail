@@ -18,6 +18,7 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "8"
         UILaunchScreen: {}
+        NSCameraUsageDescription: 用來掃描節點和訂閱的二維碼。
         CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CFBundleURLTypes: [{CFBundleURLName: io.github.nan7li.rail, CFBundleURLSchemes: [clash, rail]}]

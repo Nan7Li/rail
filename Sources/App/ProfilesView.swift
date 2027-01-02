@@ -5,6 +5,7 @@ struct ProfilesView: View {
     @Environment(Library.self) private var library
     @Environment(Session.self) private var session
     @State private var adding = false
+    @State private var scanning = UserDefaults.standard.bool(forKey: "scan")
     @State private var removing: Profile?
     @State private var editing: PoolNode?
     @State private var newNode = UserDefaults.standard.bool(forKey: "form")
@@ -28,6 +29,7 @@ struct ProfilesView: View {
                         .swipeActions { Button(L("刪除"), role: .destructive) { Task { await session.change { try library.removeNode(node.name) } } } }
                     }
                     Button(L("新增節點"), systemImage: "plus") { newNode = true }
+                    Button(L("掃描二維碼"), systemImage: "qrcode.viewfinder") { scanning = true }
                     if !library.manualNodes.isEmpty {
                         Button(L("用這些節點建立配置"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
                             Task { await session.change { try await library.compose(Recipe(items: library.manualNodes.map { .init(node: $0, name: $0.name) }), name: L("我的節點")) } }
@@ -46,7 +48,13 @@ struct ProfilesView: View {
             .confirmationDialog(L("刪除這個配置？"), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { profile in
                 Button(L("刪除"), role: .destructive) { Task { await session.change { try library.remove(profile.id) } } }
             } message: { Text(L("「\($0.name)」的覆寫和腳本也會一起刪除。")) }
-            .toolbar { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("新增訂閱")) }
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(L("掃描二維碼"))
+                    Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("新增訂閱"))
+                }
+            }
+            .background { Color.clear.scanner($scanning) }
             .sheet(isPresented: $adding) { AddProfile() }
             .sheet(isPresented: $newNode) { NodeForm() }
             .sheet(item: Binding { editing.map(Editing.init) } set: { editing = $0?.node }) { NodeForm($0.node) }

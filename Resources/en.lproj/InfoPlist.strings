@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Connects to the Mihomo controller on your computer or router.";
+"NSCameraUsageDescription" = "Scans QR codes of nodes and subscriptions.";
