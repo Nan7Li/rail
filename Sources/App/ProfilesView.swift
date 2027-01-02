@@ -42,6 +42,7 @@ struct ProfilesView: View {
                 }
             }
             .surface().controlBar()
+            .contentMargins(.bottom, 76, for: .scrollContent)
             .navigationTitle(L("配置"))
             .refreshable { for profile in library.profiles where profile.url != nil { await session.change { try await library.update(profile.id) } } }
             .navigationDestination(for: UUID.self) { ProfileDetail(id: $0) }

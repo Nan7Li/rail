@@ -88,14 +88,15 @@ struct MoreView: View {
                 } header: { Text(L("關於")) } footer: { Text(L("Rail 和它的內核 Concord 都以 GPL-3.0 授權。")) }
             }
             .surface().controlBar()
+            .contentMargins(.bottom, 76, for: .scrollContent)
             .navigationTitle(L("更多"))
-            .navigationDestination(for: MorePage.self) { $0.view }
+            .navigationDestination(for: MorePage.self) { $0.view.toolbar(.hidden, for: .tabBar) }
         }
     }
     private func row(_ page: MorePage, _ hint: String) -> some View {
         HStack(spacing: 14) {
             page.label.labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 38, height: 38).background(Style.iconFill.opacity(0.13), in: .circle)
-            VStack(alignment: .leading, spacing: 2) { Text(page.title).foregroundStyle(Style.text); Text(hint).font(.caption).foregroundStyle(Style.quiet).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 2) { Text(page.title).foregroundStyle(Style.text); Text(hint).font(.caption).foregroundStyle(Style.quiet).lineLimit(2) }
         }
         .padding(.vertical, 2).accessibilityElement(children: .combine)
     }
@@ -111,6 +112,7 @@ private struct CategoryView: View {
         List { ForEach(category.pages, id: \.self) { page in Section { NavigationLink(value: page) { page.label.badge(count(page)) } } footer: { Text(page.hint) } } }
             .listSectionSpacing(14)
             .surface()
+            .toolbar(.hidden, for: .tabBar)
             .navigationTitle(category.title).navigationBarTitleDisplayMode(.inline)
     }
     private func count(_ page: MorePage) -> Int { page == .requests ? store.connections.count : page == .rules ? store.rules.count : 0 }

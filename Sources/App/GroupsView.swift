@@ -9,6 +9,7 @@ struct GroupsView: View {
 
     @Environment(Store.self) private var store
     @Environment(Session.self) private var session
+    @Environment(Library.self) private var library
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var kind = Kind.service
     @State private var asked: String?
@@ -64,7 +65,7 @@ struct GroupsView: View {
     }
 
     private var empty: some View {
-        ContentUnavailableView(L("還沒有代理組"), systemImage: "point.topleft.down.to.point.bottomright.curvepath", description: Text(L("連接後會在這裡顯示。")))
+        ContentUnavailableView(L("還沒有代理組"), systemImage: "point.topleft.down.to.point.bottomright.curvepath", description: Text(library.selected == nil ? L("先到「配置」加入訂閱") : L("連接後會在這裡顯示。")))
     }
 
     private func cards(_ groups: [Proxy]) -> some View {
