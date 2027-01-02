@@ -8,6 +8,20 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Server(port: 1234, secret: "").url?.absoluteString, "http://127.0.0.1:1234")
     }
 
+    func testVLESSEncryption() throws {
+        let x = String(repeating: "A", count: 43), pq = String(repeating: "B", count: 1579 - 1) + "A"
+        let whole = "mlkem768x25519plus.xorpub.1rtt.100-111-1111.75-0-111.\(x).\(pq)"
+        let own = try XCTUnwrap(VLESSEncryption(" " + whole + "\n"))
+        XCTAssertEqual([own.look, own.trip, own.padding, own.keys], ["xorpub", "1rtt", "100-111-1111.75-0-111", x + "." + pq])
+        XCTAssertEqual(own.text, whole); XCTAssertNil(own.problem)
+        XCTAssertNil(VLESSEncryption(x)); XCTAssertNil(VLESSEncryption("none"))
+        var new = VLESSEncryption(); XCTAssertEqual(new.problem, .noKey)
+        new.keys = String(x.dropLast(3)); XCTAssertEqual(new.problem, .wrongKey)
+        new.keys = x; XCTAssertEqual(new.text, "mlkem768x25519plus.native.0rtt." + x)
+        XCTAssertEqual(VLESSEncryption("mlkem768x25519plus.native.600s." + x)?.problem, .server)
+        XCTAssertEqual(VLESSEncryption("mlkem768x25519plus.native.0rtt." + String(repeating: "A", count: 86))?.problem, .server)
+    }
+
     func testDelayTiersMatchRail() {
         XCTAssertEqual([0, 1, 199, 200, 799, 800].map { Delay(milliseconds: $0).tier }, [.failed, .low, .low, .slow, .slow, .high])
         XCTAssertEqual(Delay.untested.tier, .untested)

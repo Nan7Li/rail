@@ -414,6 +414,15 @@ var engine = (() => {
         if (q.obfs) { p.obfs = q.obfs; p['obfs-password'] = q['obfs-password'] || '' }
         if (q.mport) p.ports = q.mport
         break
+      case 'tuic': {
+        const pair = user.includes(':') ? user : decode(user), i = pair.indexOf(':'); if (i < 1) fail('the link has no password or ID')
+        p.uuid = decode(pair.slice(0, i)); p.password = decode(pair.slice(i + 1)); security()
+        if (yes(q.allow_insecure)) p['skip-cert-verify'] = true
+        if (q.congestion_control) p['congestion-controller'] = q.congestion_control
+        if (q.udp_relay_mode) p['udp-relay-mode'] = q.udp_relay_mode
+        break
+      }
+      case 'anytls': p.password = need(decode(user)); security(); break
       case 'socks5': case 'socks': {
         p.type = 'socks5'
         if (user) { const pair = user.includes(':') ? user : utf8(user) || user, i = pair.indexOf(':'); p.username = decode(i < 0 ? pair : pair.slice(0, i)); if (i >= 0) p.password = decode(pair.slice(i + 1)) }
