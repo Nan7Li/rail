@@ -627,3 +627,18 @@ VLESS Encryption 的公鑰不完整，請重新複製	VLESS Encryption 的公钥
 握手	握手	Handshake
 填充	填充	Padding
 把 mlkem768x25519plus 開頭的整串貼到公鑰欄，其他欄位會自動填好。外觀要和伺服器一樣。	把 mlkem768x25519plus 开头的整串粘贴到公钥栏，其他栏位会自动填好。外观要和服务器一样。	Paste the whole text that starts with mlkem768x25519plus into the key field, and the rest fills itself in. The look must match the server.
+珊瑚	珊瑚	Coral
+水墨	水墨	Ink
+墨底	墨底	Night ink
+鈷藍	钴蓝	Cobalt
+紫藤	紫藤	Violet
+松綠	松绿	Pine
+深淺	深浅	Light or dark
+強調色	强调色	Accent colour
+按鈕、選中的項目和路線用的顏色。水墨只用黑白，好壞狀態也換成較淡的顏色。	按钮、选中的项目和路线用的颜色。水墨只用黑白，好坏状态也换成较淡的颜色。	The colour of buttons, chosen items and routes. Ink uses only black and white, with quieter colours for good and bad.
+跟隨強調色	跟随强调色	Same as accent
+圖標顏色	图标颜色	Icon colour
+代理組和選單裡的圖標。訂閱自帶的圖片圖標不會改變。	代理组和菜单里的图标。订阅自带的图片图标不会改变。	Icons of groups and menus. Pictures that come with a subscription stay as they are.
+主畫面的 App 圖標	主屏幕的 App 图标	App icon on the Home Screen
+更換時系統會提示一次。	更换时系统会提示一次。	The system shows a message when it changes.
+圖標沒有換成：{0}	图标没有换成：{0}	The icon was not changed: {0}

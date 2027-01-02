@@ -135,7 +135,7 @@ private struct PowerWidget: View {
         let side: CGFloat = size == .small ? 52 : 64
         return Button { Task { await session.toggle() } } label: {
             Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(.title2.weight(.medium)) } }
-                .foregroundStyle(session.isOn ? Color.white : Style.quiet).frame(width: side, height: side)
+                .foregroundStyle(session.isOn ? Style.sign : Style.quiet).frame(width: side, height: side)
                 .background(session.isOn ? Style.accentDeep : Color(.tertiarySystemFill), in: .circle)
         }
         .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : L("連接"))
@@ -289,6 +289,8 @@ private struct SpeedDots: View {
                 }
             }
         }
+        // What is drawn inside does not notice other colours by itself.
+        .id(Paint.shared.accent)
         .frame(maxHeight: .infinity).accessibilityHidden(true)
     }
 }
@@ -784,7 +786,7 @@ private struct ToolsWidget: View {
             ForEach([MorePage.capture, .diagnostics, .test, .logs], id: \.self) { page in
                 Button { session.open(page) } label: {
                     VStack(spacing: 8) {
-                        page.label.labelStyle(.iconOnly).font(.title3).foregroundStyle(Style.accent).frame(width: 54, height: 54).background(Style.fill.opacity(0.12), in: .circle)
+                        page.label.labelStyle(.iconOnly).font(.title3).frame(width: 54, height: 54).background(Style.iconFill.opacity(0.12), in: .circle)
                         Text(page.title).font(.footnote).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)

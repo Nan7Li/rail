@@ -35,6 +35,7 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-ink AppIcon-night AppIcon-cobalt AppIcon-violet AppIcon-pine
         ENABLE_USER_SCRIPT_SANDBOXING: YES
   Tunnel:
     type: app-extension

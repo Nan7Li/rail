@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum MorePage: String, Hashable, CaseIterable {
-    case requests, rules, logs, dns, decrypt, modules, capture, test, probe, diagnostics, sets, automation, mode, resolver, ip, system, routes, tailscale, lists, backup, delay, udp, tls, traffic, ruling, connecting, rewriting, checking
+    case requests, rules, logs, dns, decrypt, modules, capture, test, probe, diagnostics, sets, automation, mode, resolver, ip, system, routes, tailscale, lists, backup, delay, udp, tls, traffic, ruling, connecting, rewriting, checking, appearance
 
     var title: String {
         switch self {
@@ -10,7 +10,7 @@ enum MorePage: String, Hashable, CaseIterable {
         case .test: L("網絡測試"); case .probe: L("分流探測"); case .diagnostics: L("網絡診斷")
         case .sets: L("規則集"); case .automation: L("自動切換"); case .mode: L("代理模式"); case .resolver: "DNS"; case .ip: "IPv6"; case .system: L("路由系統服務"); case .routes: L("VPN 路由"); case .tailscale: "Tailscale"; case .udp: "UDP"; case .tls: L("TLS 指紋")
         case .lists: L("地理資料庫"); case .backup: L("備份與還原"); case .delay: L("延遲測試")
-        case .traffic: L("流量記錄"); case .ruling: L("規則與分流"); case .connecting: L("連接方式"); case .rewriting: L("抓包與改寫"); case .checking: L("檢查網絡")
+        case .traffic: L("流量記錄"); case .ruling: L("規則與分流"); case .connecting: L("連接方式"); case .rewriting: L("抓包與改寫"); case .checking: L("檢查網絡"); case .appearance: L("外觀")
         }
     }
     private var icon: String {
@@ -20,7 +20,7 @@ enum MorePage: String, Hashable, CaseIterable {
         case .test: "bolt"; case .probe: "signpost.right"; case .diagnostics: "stethoscope"
         case .sets: "books.vertical"; case .automation: "arrow.triangle.2.circlepath"; case .mode: "switch.2"; case .resolver: "server.rack"; case .ip: "globe"; case .system: "iphone"; case .routes: "arrow.triangle.branch"; case .tailscale: "circle.grid.3x3"; case .udp: "paperplane"; case .tls: "touchid"
         case .lists: "map"; case .backup: "externaldrive"; case .delay: "timer"
-        case .traffic: "chart.bar.xaxis"; case .ruling: "signpost.right.and.left"; case .connecting: "network"; case .rewriting: "wand.and.stars"; case .checking: "stethoscope"
+        case .traffic: "chart.bar.xaxis"; case .ruling: "signpost.right.and.left"; case .connecting: "network"; case .rewriting: "wand.and.stars"; case .checking: "stethoscope"; case .appearance: "paintbrush"
         }
     }
     /// What is inside a page that only leads to others.
@@ -45,7 +45,7 @@ enum MorePage: String, Hashable, CaseIterable {
         default: ""
         }
     }
-    var label: some View { Label(title, systemImage: icon) }
+    var label: some View { Label { Text(title) } icon: { Image(systemName: icon).foregroundStyle(Style.icon) } }
 
     @MainActor @ViewBuilder var view: some View {
         switch self {
@@ -54,7 +54,7 @@ enum MorePage: String, Hashable, CaseIterable {
         case .test: TestView(); case .probe: ProbeView(); case .diagnostics: DiagnosticsView()
         case .sets: RuleSetsView(); case .automation: AutomationView(); case .mode: ProxyModeView(); case .resolver: ResolverView(); case .ip: IPView(); case .system: SystemRoutesView(); case .routes: RoutesView(); case .tailscale: TailscaleView(); case .udp: UDPView(); case .tls: FingerprintView()
         case .lists: ListsView(); case .backup: BackupView(); case .delay: DelaySettingsView()
-        case .connecting: ConnectingView()
+        case .connecting: ConnectingView(); case .appearance: AppearanceView()
         case .traffic, .ruling, .rewriting, .checking: CategoryView(category: self)
         }
     }
@@ -63,7 +63,6 @@ enum MorePage: String, Hashable, CaseIterable {
 struct MoreView: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
-    @AppStorage("look") private var look = Look.system
 
     var body: some View {
         @Bindable var session = session
@@ -78,7 +77,7 @@ struct MoreView: View {
                     }
                 }
                 Section {
-                    Picker(selection: $look) { ForEach(Look.allCases, id: \.self) { Text($0.title) } } label: { Label(L("外觀"), systemImage: "circle.lefthalf.filled") }
+                    NavigationLink(value: MorePage.appearance) { MorePage.appearance.label.badge(Tones.title(Paint.shared.accent)) }
                     NavigationLink(value: MorePage.backup) { MorePage.backup.label }
                     Toggle(isOn: Binding { session.isDemo } set: { session.setDemo($0) }) { Label(L("示範模式"), systemImage: "theatermasks") }
                 } header: { Text("App") } footer: { Text(L("示範模式用虛構的資料試用介面，不會連接 VPN。")) }
@@ -95,7 +94,7 @@ struct MoreView: View {
     }
     private func row(_ page: MorePage, _ hint: String) -> some View {
         HStack(spacing: 14) {
-            page.label.labelStyle(.iconOnly).font(.body.weight(.semibold)).foregroundStyle(Style.accent).frame(width: 38, height: 38).background(Style.fill.opacity(0.13), in: .circle)
+            page.label.labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 38, height: 38).background(Style.iconFill.opacity(0.13), in: .circle)
             VStack(alignment: .leading, spacing: 2) { Text(page.title).foregroundStyle(Style.text); Text(hint).font(.caption).foregroundStyle(Style.quiet).lineLimit(1) }
         }
         .padding(.vertical, 2).accessibilityElement(children: .combine)

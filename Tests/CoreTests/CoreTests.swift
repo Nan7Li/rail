@@ -8,6 +8,13 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Server(port: 1234, secret: "").url?.absoluteString, "http://127.0.0.1:1234")
     }
 
+    func testOwnColoursCanBeRead() {
+        XCTAssertEqual(Tone("#4a7fd6")?.text, "#4a7fd6"); XCTAssertNil(Tone("ink")); XCTAssertNil(Tone("#12345")); XCTAssertEqual(Tone(1, 0, 0).hex, 0xff0000)
+        XCTAssertEqual(Tone(0).contrast(Tone(0xffffff)), 21, accuracy: 0.01)
+        for hex: UInt32 in [0xffee00, 0xffffff, 0, 0x808080, 0x0000ff] { for ground: UInt32 in [0xffffff, 0x1c1c1e] { XCTAssertGreaterThanOrEqual(Tone(hex).readable(on: Tone(ground)).contrast(Tone(ground)), 4.5) } }
+        XCTAssertEqual(Tone(0x17171a).readable(on: Tone(0xffffff)).hex, 0x17171a)
+    }
+
     func testVLESSEncryption() throws {
         let x = String(repeating: "A", count: 43), pq = String(repeating: "B", count: 1579 - 1) + "A"
         let whole = "mlkem768x25519plus.xorpub.1rtt.100-111-1111.75-0-111.\(x).\(pq)"

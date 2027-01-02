@@ -19,6 +19,12 @@ for page in home proxies profiles more $(sed -n "s/^    case \(requests, .*\)/\1
   sleep 2.5
   if kill -0 "$pid" 2>/dev/null; then echo "$page opens, $(memory)"; else echo "error: $page closed the app"; bad=1; fi
 done
+# Other colours, also one of the user's own.
+for color in ink "#ffee00"; do
+  pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab home -demo -accent "$color" -iconColor cobalt | awk '{print $2}'); sleep 2.5
+  if kill -0 "$pid" 2>/dev/null; then echo "$color opens"; else echo "error: $color closed the app"; bad=1; fi
+done
+[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundleAlternateIcons' build/Build/Products/Debug-iphonesimulator/Rail.app/Info.plist | grep -c "AppIcon-.* = Dict")" = 5 ] || { echo "error: the other app icons are missing"; bad=1; }
 # The home page with live numbers must not grow with the time it is open.
 pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab home -demo | awk '{print $2}')
 for s in 5 30 60; do sleep $((s - ${last:-0})); last=$s; echo "home after $s s: $(memory)"; done

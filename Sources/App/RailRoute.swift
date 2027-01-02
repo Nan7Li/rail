@@ -99,6 +99,7 @@ private struct RailTrack: View, Equatable {
                 }
             }
         }
+        .id(Paint.shared.accent)
     }
 }
 
@@ -240,6 +241,7 @@ private struct YardTrack: View {
             if lines.isEmpty { for index in 0..<track.count { station(context, CGPoint(x: track.end, y: track.y(index)), Style.faint, false) } }
             for index in lines.indices { station(context, CGPoint(x: track.end, y: track.y(index)), lines[index].failed ? Style.bad : Style.fill, lines[index].failed) }
         }
+        .id(Paint.shared.accent)
         .accessibilityHidden(true)
     }
     private func busy(_ index: Int) -> Bool { lines[index].motion == .moving || lines[index].motion == .testing }

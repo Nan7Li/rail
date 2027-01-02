@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The colours. Surfaces and text are the system's, so both looks and higher contrast come with them; the one brand colour is Rail's coral.
+/// The colours. Surfaces and text are the system's, so both looks and higher contrast come with them; the brand colour is coral until the user picks another.
 enum Style {
     static let page = Color(.systemGroupedBackground)
     static let card = Color(.secondarySystemGroupedBackground)
@@ -10,16 +10,20 @@ enum Style {
     static let quiet = Color(.secondaryLabel)
     static let faint = Color(.tertiaryLabel)
     static let edge = Color(.separator)
-    /// For words and small signs; `fill` is the brighter one for areas and lines.
-    static let accent = pair(0xb5472a, 0xf0997b)
-    static let fill = pair(0xe0704c, 0xf0997b)
-    /// Behind white signs, in both looks.
-    static let accentDeep = pair(0xc9583a, 0xc9583a)
-    static let good = pair(0x1f7a4d, 0x5dcaa5)
-    static let slow = pair(0x96590a, 0xf2b45c)
-    static let bad = pair(0xb3303a, 0xf08a8f)
+    /// For words and small signs; `fill` is the brighter one for areas and lines. The user chooses them, see `Paint`.
+    static var accent: Color { Paint.shared.tones.accent }
+    static var fill: Color { Paint.shared.tones.fill }
+    /// An area in full colour, and the signs on it.
+    static var accentDeep: Color { Paint.shared.tones.deep }
+    static var sign: Color { Paint.shared.tones.sign }
+    static var toggle: Color { Paint.shared.tones.toggle }
+    static var icon: Color { Paint.shared.iconTones.accent }
+    static var iconFill: Color { Paint.shared.iconTones.fill }
+    static var good: Color { Paint.shared.tones.good }
+    static var slow: Color { Paint.shared.tones.slow }
+    static var bad: Color { Paint.shared.tones.bad }
     /// The second colour of a chart, next to the brand's.
-    static let info = pair(0x4a6a8a, 0x8fb0d0)
+    static var info: Color { Paint.shared.tones.info }
 
     static func color(_ delay: Delay) -> Color {
         switch delay.tier {
@@ -28,13 +32,6 @@ enum Style {
         case .high, .failed: bad
         case .untested: quiet
         }
-    }
-
-    private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
-        func color(_ hex: UInt32) -> UIColor {
-            UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-        }
-        return Color(UIColor { color($0.userInterfaceStyle == .dark ? dark : light) })
     }
 }
 

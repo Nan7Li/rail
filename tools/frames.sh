@@ -20,6 +20,7 @@ for round in 1 2 3; do
   kill $app 2>/dev/null || true
   grep FRAMES "frames-$round.log" || { cat "frames-$round.log"; exit 1; }
 done
+[ -s sample.txt ] || { echo "no sample was taken"; exit 0; }
 echo "== where the main thread spent its time"
 sed -n '/Sort by top of stack/,/Binary Images/p' sample.txt | head -45
 grep -oE "[0-9]+ +[A-Za-z_][^(]*\(in Rail\)" sample.txt | awk '{n=$1; $1=""; if(n>m[$0]) m[$0]=n} END{for(k in m) print m[k], k}' | sort -rn | head -40

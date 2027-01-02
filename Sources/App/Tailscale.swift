@@ -103,8 +103,8 @@ struct TailscaleView: View {
     }
     private func button(_ title: String, waits: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            ZStack { Text(title).opacity(busy || waits ? 0 : 1); if busy || waits { ProgressView().tint(.white) } }
-                .font(.headline).foregroundStyle(.white).frame(maxWidth: 240).frame(height: 50).background(Style.accentDeep, in: .capsule).contentShape(.capsule)
+            ZStack { Text(title).opacity(busy || waits ? 0 : 1); if busy || waits { ProgressView().tint(Style.sign) } }
+                .font(.headline).foregroundStyle(Style.sign).frame(maxWidth: 240).frame(height: 50).background(Style.accentDeep, in: .capsule).contentShape(.capsule)
         }
         .buttonStyle(.plain).disabled(busy || waits || session.isWorking)
     }

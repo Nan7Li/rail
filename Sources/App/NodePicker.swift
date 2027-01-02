@@ -190,7 +190,8 @@ private struct TileBack: ViewModifier {
     let chosen: Bool
     let onPage: Bool
     func body(content: Content) -> some View {
-        if onPage { content.card(Radius.tile) } else { content.background(chosen ? Style.fill.opacity(0.14) : Style.tile, in: .rect(cornerRadius: Radius.tile, style: .continuous)) }
+        if onPage { content.card(Radius.tile) } else { content.background(chosen ? Style.fill.opacity(0.14) : Style.tile, in: .rect(cornerRadius: Radius.tile, style: .continuous))
+            .overlay { if chosen { RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(Style.fill.opacity(0.7), lineWidth: 1).allowsHitTesting(false) } } }
     }
 }
 

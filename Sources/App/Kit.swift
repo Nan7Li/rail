@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// The page behind a list or a form.
-    func surface() -> some View { scrollContentBackground(.hidden).background(Style.page.ignoresSafeArea()) }
+    func surface() -> some View { scrollContentBackground(.hidden).background(Style.page.ignoresSafeArea()).toggleStyle(SwitchToggleStyle(tint: Style.toggle)) }
 }
 
 /// A form inside a sheet. The system makes the rows of a sheet lighter in the dark, Rail's cards look the same everywhere.

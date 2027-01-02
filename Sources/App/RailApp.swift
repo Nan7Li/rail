@@ -238,7 +238,7 @@ final class Session {
 
     // MARK: Backup
 
-    private static let backedUp = ["settings", "automation", "look", "delayTest", "sites", "trustedWiFi", "widgets"]
+    private static let backedUp = ["settings", "automation", "look", "accent", "iconColor", "delayTest", "sites", "trustedWiFi", "widgets"]
     func backup() throws -> Data {
         var values: [String: Data] = [:]
         for key in Self.backedUp {
@@ -256,6 +256,7 @@ final class Session {
         settings = UserDefaults.standard.data(forKey: "settings").flatMap { try? JSONDecoder().decode(CoreSettings.self, from: $0) } ?? .init()
         automation = UserDefaults.standard.data(forKey: "automation").flatMap { try? JSONDecoder().decode(Automation.self, from: $0) } ?? .init()
         trustedWiFi = UserDefaults.standard.stringArray(forKey: "trustedWiFi") ?? []
+        Paint.shared.load()
         setTestURL()
         if vpn.isOn, !isDemo { if library.selected == nil { vpn.stop() } else { await setAutomation(automation); await apply() } }
     }

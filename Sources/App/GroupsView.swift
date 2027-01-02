@@ -155,7 +155,7 @@ struct GroupIcon: View {
         .task(id: url) { if let url { picture = await Icons.load(url) } }
     }
     private var symbol: some View {
-        Image(systemName: GroupLook.symbol(group.name)).font(.system(size: size * 0.47, weight: .medium)).foregroundStyle(Style.accent)
-            .frame(width: size, height: size).background(Style.fill.opacity(0.12), in: .rect(cornerRadius: size * 0.28, style: .continuous))
+        Image(systemName: GroupLook.symbol(group.name)).font(.system(size: size * 0.47, weight: .medium)).foregroundStyle(Style.icon)
+            .frame(width: size, height: size).background(Style.iconFill.opacity(0.12), in: .rect(cornerRadius: size * 0.28, style: .continuous))
     }
 }
