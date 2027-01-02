@@ -40,8 +40,6 @@ final class Session {
     var incoming: Incoming?
     struct Incoming: Identifiable { let id = UUID(); var name: String; var url: String }
 
-    static let defaultTestURL = "https://www.gstatic.com/generate_204"
-
     init() {
         let demo = ProcessInfo.processInfo.arguments.contains("-demo")
         library = Library(folder: demo ? .temporaryDirectory.appending(path: UUID().uuidString) : .applicationSupportDirectory.appending(path: "profiles"), engine: .app)
@@ -82,9 +80,15 @@ final class Session {
     }
 
     func setTestURL() {
-        let url = UserDefaults.standard.string(forKey: "testURL") ?? ""
-        store.testURL = url.isEmpty ? Self.defaultTestURL : url
+        if let data = UserDefaults.standard.data(forKey: "delayTest"), let old = try? JSONDecoder().decode(DelayTest.self, from: data) { store.tests = old }
+        // Older versions had a single address.
+        else if let url = UserDefaults.standard.string(forKey: "testURL"), !url.isEmpty { store.tests.proxy = url }
         store.closesOnSwitch = settings.extra?.closeOnSwitch ?? false
+    }
+
+    func setTests(_ tests: DelayTest) {
+        store.tests = tests
+        UserDefaults.standard.set(try? JSONEncoder().encode(tests), forKey: "delayTest")
     }
 
     // MARK: VPN
@@ -220,7 +224,7 @@ final class Session {
 
     // MARK: Backup
 
-    private static let backedUp = ["settings", "automation", "look", "testURL", "sites", "trustedWiFi"]
+    private static let backedUp = ["settings", "automation", "look", "delayTest", "sites", "trustedWiFi", "widgets"]
     func backup() throws -> Data {
         var values: [String: Data] = [:]
         for key in Self.backedUp {

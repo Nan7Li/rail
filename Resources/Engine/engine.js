@@ -280,7 +280,7 @@ var engine = (() => {
   }
   // The core itself sends the addresses and names of the network there.
   function addTailscale(root, t) {
-    root.mesh = { tailscale: { enable: true, hostname: t.hostname || 'rail-iphone', 'state-dir': 'rail-tailscale', 'accept-routes': t.subnets.length > 0, ...(t.exitNode ? { 'exit-node': t.exitNode } : {}) } }
+    root.mesh = { tailscale: { enable: true, hostname: t.hostname || 'rail-iphone', 'state-dir': 'rail-tailscale', 'accept-routes': t.acceptRoutes ?? t.subnets.length > 0, ...(t.authKey ? { 'auth-key': t.authKey } : {}), ...(t.controlURL ? { 'control-url': t.controlURL } : {}), ...(t.exitNode ? { 'exit-node': t.exitNode } : {}) } }
     prependRules(root, t.subnets.map(subnet => `${subnet.includes(':') ? 'IP-CIDR6' : 'IP-CIDR'},${subnet},TAILSCALE,no-resolve`))
   }
   function addExtra(root, x, warnings) {

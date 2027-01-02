@@ -102,7 +102,7 @@ struct DiagnosticsView: View {
                     }
                 }
                 if running { ProgressView().frame(maxWidth: .infinity) }
-            } footer: { Text(L("會查詢 www.apple.com 的 DNS、連接 gstatic.com 和 connect.rom.miui.com，並向 api.ipify.org 詢問目前的出口 IP。")) }
+            } footer: { Text(L("會查詢 www.apple.com 的 DNS、用「延遲測試」的網址測試幾個節點，並向 api.ipify.org 詢問目前的出口 IP。")) }
         }
         .surface()
         .navigationTitle(L("網絡診斷")).navigationBarTitleDisplayMode(.inline)
@@ -110,14 +110,14 @@ struct DiagnosticsView: View {
     }
 
     private func line(_ name: String, _ text: String, _ icon: String, _ color: Color) -> some View {
-        Label { VStack(alignment: .leading, spacing: 2) { Text(name); Text(text).font(.caption).foregroundStyle(Style.quiet) } } icon: { Image(systemName: icon).foregroundStyle(color) }
+        Label { VStack(alignment: .leading, spacing: 2) { Text(name); Text(text).font(.caption).foregroundStyle(Style.quiet).textSelection(.enabled) } } icon: { Image(systemName: icon).foregroundStyle(color) }
     }
 
     private func run() async {
         running = true
         results = []
         defer { running = false }
-        guard session.isOn else { return results = [(L("VPN"), .bad(L("沒有連接，請先到概覽頁連接。")))] }
+        guard session.isOn else { return results = [(L("VPN"), .bad(L("沒有連接，請先連接 VPN。")))] }
         results.append((L("VPN"), .good(L("已連接"))))
         let api = store.api
         do { results.append((L("內核"), .good("Concord " + (try await api.version())))) } catch { return results.append((L("內核"), .bad(error.localizedDescription))) }
@@ -128,9 +128,21 @@ struct DiagnosticsView: View {
         let exit = store.snapshot.visibleGroups(mode: store.config?.runMode).first?.name
         for (title, name) in [(L("直連"), "DIRECT"), (L("代理"), exit)] {
             guard let name else { continue }
-            let url = name == "DIRECT" ? "http://connect.rom.miui.com/generate_204" : store.testURL
-            let delay = try? await api.delay(of: name, provider: nil, url: url, timeout: 8000)
-            if case .measured(let ms)? = delay { results.append((title, .good("\(name) · \(ms) ms"))) } else { results.append((title, .bad(L("\(name) 連不上")))) }
+            let delay = try? await api.delay(of: name, provider: nil, url: name == "DIRECT" ? store.tests.direct : store.tests.proxy, timeout: 8000)
+            if case .measured(let ms)? = delay { results.append((title, .good("\(name) · \(ms) ms"))) } else {
+                results.append((title, .bad("\(name) · \((delay ?? .failed).label)\n" + (await store.reason(name)))))
+            }
+        }
+        // The same way as the test on the page of nodes, which may fail where a single test does not.
+        let nodes = Array(store.allTestable.filter { store.snapshot.nodes[$0]?.isBuiltIn == false }.prefix(5))
+        if !nodes.isEmpty {
+            var lines: [String] = [], good = 0
+            for name in nodes {
+                let delay = (try? await store.probe(name, store.snapshot.nodes[name])) ?? .failed
+                if case .measured = delay { good += 1; lines.append("\(name) · \(delay.label)") } else { lines.append("\(name) · \(delay.label)：\(await store.reason(name))") }
+            }
+            let text = lines.joined(separator: "\n")
+            results.append((L("節點測速"), good > 0 ? .good(text) : .bad(text)))
         }
         if session.isDemo { return }
         var request = URLRequest(url: URL(string: "https://api.ipify.org")!)

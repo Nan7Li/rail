@@ -9,8 +9,8 @@ struct MainView: View {
     var body: some View {
         @Bindable var session = session
         TabView(selection: $session.tab) {
-            OverviewView().tabItem { Label(L("概覽"), systemImage: "gauge.with.dots.needle.50percent") }.tag(AppTab.home)
-            GroupsView().tabItem { Label(L("代理"), systemImage: "square.grid.2x2.fill") }.tag(AppTab.proxies)
+            OverviewView().tabItem { Label(L("首頁"), systemImage: "square.grid.2x2.fill") }.tag(AppTab.home)
+            GroupsView().tabItem { Label(L("代理"), systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill") }.tag(AppTab.proxies)
             ProfilesView().tabItem { Label(L("配置"), systemImage: "doc.text.fill") }.tag(AppTab.profiles)
             MoreView().tabItem { Label(L("更多"), systemImage: "ellipsis") }.tag(AppTab.more)
         }

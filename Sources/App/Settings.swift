@@ -1,13 +1,13 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private extension View {
+extension View {
     func settings(_ title: String) -> some View {
         surface().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
     func code() -> some View { font(.footnote.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled() }
 }
-private func words(_ text: String) -> [String] { text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init) }
+func words(_ text: String) -> [String] { text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init) }
 
 // MARK: Rule sets
 
@@ -265,78 +265,6 @@ struct NetworkView: View {
     private func save() async { guard let next else { return }; busy = true; _ = await session.setSettings(next); busy = false }
 }
 
-// MARK: Tailscale
-
-struct TailscaleView: View {
-    @Environment(Session.self) private var session
-    @Environment(Store.self) private var store
-    @Environment(\.openURL) private var openURL
-    @State private var draft = CoreSettings.Tailscale()
-    @State private var on = false
-    @State private var subnets = ""
-    @State private var busy = false
-    @State private var status: TailscaleStatus?
-    @State private var problem: String?
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle(L("加入 Tailscale 網絡"), isOn: $on)
-            } footer: { Text(L("iPhone 同時只能開一個 VPN。用這個功能，可以一邊用代理，一邊連到 Tailscale 裡的裝置，不需要官方 App。")) }
-            if session.settings.tailscaleOn == true {
-                Section(L("狀態")) {
-                    if !store.isOnline { Text(L("先到概覽連接 VPN。")) }
-                    else if let status {
-                        LabeledContent(L("狀態"), value: status.state == "running" ? L("已連接") : status.state == "needsLogin" ? L("需要登入") : status.state == "starting" ? L("正在連接") : status.state == "needsApproval" ? L("等待管理員批准") : status.state)
-                        if let text = status.error ?? status.login.error, !text.isEmpty { Text(text).font(.footnote).foregroundStyle(Style.bad) }
-                        if status.state != "running", let url = status.login.url.flatMap(URL.init) { Button(L("在瀏覽器登入"), systemImage: "person.badge.key") { openURL(url) } }
-                        ForEach(status.own?.addrs ?? [], id: \.self) { Text($0).font(.footnote.monospaced()).textSelection(.enabled) }
-                    } else if let problem { Text(problem).font(.footnote).foregroundStyle(Style.bad) } else { ProgressView() }
-                }
-                if let devices = status?.peers, !devices.isEmpty {
-                    Section(L("裝置")) {
-                        ForEach(devices) { device in
-                            HStack {
-                                Circle().fill(device.online ? Style.good : Style.quiet).frame(width: 6, height: 6)
-                                VStack(alignment: .leading) { Text(device.name); Text(device.addrs.first ?? "").font(.caption.monospaced()).foregroundStyle(Style.quiet) }
-                                Spacer()
-                                if device.exitOption { Tag(text: L("出口節點"), color: Style.accent) }
-                            }
-                            .contextMenu { ForEach(device.addrs, id: \.self) { ip in Button(ip, systemImage: "doc.on.doc") { copy(ip) } } }
-                        }
-                    }
-                }
-            }
-            if on {
-                Section {
-                    LabeledContent(L("這部手機的名稱")) { TextField("rail-iphone", text: $draft.hostname).multilineTextAlignment(.trailing) }
-                    LabeledContent(L("出口節點 IP")) { TextField("100.64.0.1", text: $draft.exitNode).multilineTextAlignment(.trailing) }
-                    TextField(L("子網，例如 192.168.1.0/24"), text: $subnets, axis: .vertical)
-                } header: { Text(L("選項")) } footer: { Text(L("子網由 Tailscale 裡的裝置分享，可以不填。出口節點設定後，可以在規則和代理組使用 TAILSCALE。")) }
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            }
-        }
-        .settings("Tailscale")
-        .toolbar { ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button(L("儲存")) { Task { await save() } }.disabled(next == session.settings) } } }
-        .onAppear { draft = session.settings.tailscale ?? .init(); on = session.settings.tailscaleOn ?? false; subnets = draft.subnets.joined(separator: "\n") }
-        .task(id: session.settings.tailscaleOn) {
-            while !Task.isCancelled, session.settings.tailscaleOn == true {
-                if store.isOnline { do { status = try await store.api.tailscale(); problem = nil } catch { if status == nil { problem = error.localizedDescription } } }
-                try? await Task.sleep(for: .seconds(4))
-            }
-            status = nil
-        }
-    }
-
-    private var next: CoreSettings {
-        var next = session.settings
-        if on || next.tailscale != nil { var new = draft; new.subnets = words(subnets); new.exitNode = new.exitNode.trimmingCharacters(in: .whitespaces); next.tailscale = new }
-        if on != (next.tailscaleOn ?? false) { next.tailscaleOn = on }
-        return next
-    }
-    private func save() async { busy = true; _ = await session.setSettings(next); busy = false }
-}
-
 // MARK: Lists
 
 struct ListsView: View {
@@ -353,7 +281,7 @@ struct ListsView: View {
                 LabeledContent(L("上次更新"), value: updated > 0 ? Date(timeIntervalSince1970: updated).formatted(date: .numeric, time: .shortened) : L("隨 App 附帶"))
                 Button { Task { await update() } } label: { HStack { Text(L("立即更新")); Spacer(); if busy { ProgressView() } else if done { Image(systemName: "checkmark").foregroundStyle(Style.good) } } }
                     .disabled(busy || !store.isOnline)
-            } footer: { Text(store.isOnline ? L("GEOIP 和 GEOSITE 規則用的國家與網站清單，來自 MetaCubeX/meta-rules-dat。") : L("先到概覽連接 VPN。")) }
+            } footer: { Text(store.isOnline ? L("GEOIP 和 GEOSITE 規則用的國家與網站清單，來自 MetaCubeX/meta-rules-dat。") : L("先連接 VPN。")) }
         }
         .settings(L("地理資料庫"))
     }

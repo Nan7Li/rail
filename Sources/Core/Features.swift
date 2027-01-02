@@ -84,10 +84,25 @@ struct AutomationStatus: Decodable, Equatable, Sendable {
 
 struct TailscaleStatus: Decodable, Equatable, Sendable {
     struct Login: Decodable, Equatable, Sendable { var state: String; var url: String?; var error: String? }
-    struct Device: Decodable, Equatable, Identifiable, Sendable { var id: String; var name: String; var addrs: [String]; var online: Bool; var exitOption: Bool }
+    struct Device: Decodable, Equatable, Identifiable, Sendable { var id: String; var name: String; var addrs: [String]; var online: Bool; var exitOption: Bool
+        var os: String?
+        /// Unix milliseconds, zero when unknown.
+        var lastSeen: Int?
+        var routes: [String]?
+    }
     var state: String
     var login: Login
     var error: String?
     var own: Device?
     var peers: [Device]
+    /// The name of the whole network, and the `id` of the exit node in use.
+    var name: String?
+    var exitNode: String?
+}
+
+struct TailscalePing: Decodable, Equatable, Sendable {
+    var latencyUs: Int
+    /// "direct" or "relay".
+    var path: String
+    var via: String
 }

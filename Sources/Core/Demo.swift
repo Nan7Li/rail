@@ -52,7 +52,7 @@ actor Demo: Controlling {
     func select(_ node: String, in group: String) { selected[group] = node }
     func delay(of node: String, provider: String?, url: String, timeout: Int) async throws -> Delay {
         try await Task.sleep(for: .milliseconds(.random(in: 200...900)))
-        if url != "https://www.gstatic.com/generate_204" { return .measured(.random(in: 60...420)) }
+        if url != DelayTest.proxyURL, url != DelayTest.directURL { return .measured(.random(in: 60...420)) }
         guard let base = Self.nodes.first(where: { $0.0 == node })?.2 else { return node == "DIRECT" ? .measured(9) : .measured(133) }
         return Delay(milliseconds: base == 0 ? 0 : max(1, base + .random(in: -8...12)))
     }
@@ -91,9 +91,12 @@ actor Demo: Controlling {
     func setAutomation(_ automation: Automation) {}
     func revert(_ event: String) { for index in events.indices where events[index].id == event { events[index].reverted = true } }
     func tailscale() -> TailscaleStatus {
-        func device(_ name: String, _ address: String, exit: Bool = false) -> TailscaleStatus.Device { .init(id: name, name: name, addrs: [address], online: true, exitOption: exit) }
-        return TailscaleStatus(state: "running", login: .init(state: "idle"), own: device("rail-iphone", "100.101.102.103"), peers: [device("macbook", "100.64.0.2"), device("home-server", "100.64.0.3", exit: true)])
+        func device(_ name: String, _ address: String, exit: Bool = false) -> TailscaleStatus.Device { .init(id: name, name: name, addrs: [address], online: name != "nas", exitOption: exit, os: name == "macbook" ? "macOS" : "linux", lastSeen: Int(Date.now.timeIntervalSince1970 - 7200) * 1000, routes: exit ? ["192.168.8.0/24"] : []) }
+        return TailscaleStatus(state: "running", login: .init(state: "idle"), own: device("rail-iphone", "100.101.102.103"), peers: [device("macbook", "100.64.0.2"), device("home-server", "100.64.0.3", exit: true), device("nas", "100.64.0.4")], name: "example.ts.net", exitNode: "")
     }
+    func tailscaleLogin(byKey: Bool) {}
+    func tailscaleLogout() {}
+    func tailscalePing(_ address: String) async throws -> TailscalePing { try await Task.sleep(for: .milliseconds(300)); return TailscalePing(latencyUs: 12_400, path: "direct", via: "192.0.2.4:41641") }
     func updateLists() {}
     private var capturing = true
     func isCapturing() -> Bool { capturing }

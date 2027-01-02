@@ -48,9 +48,20 @@ struct Proxy: Decodable, Equatable, Sendable, Identifiable {
     var isBuiltIn: Bool { ["Direct", "Reject", "RejectDrop", "Compatible", "Pass", "Dns"].contains(type) }
 }
 
+/// How nodes are tested. Plain HTTP needs one handshake less, so a slow node still answers in time.
+struct DelayTest: Codable, Equatable, Sendable {
+    static let proxyURL = "http://cp.cloudflare.com/generate_204", directURL = "http://captive.apple.com/hotspot-detect.html"
+    var proxy = proxyURL
+    /// For the way without a node, where the other address may be blocked.
+    var direct = directURL
+    var seconds = 5
+}
+
 /// A missing measurement is unknown, never 0 ms.
 enum Delay: Equatable, Hashable, Sendable {
     case untested, failed, measured(Int)
+    /// The node took too long; the core does not know the node.
+    case timedOut, missing
     init(milliseconds: Int) { self = milliseconds > 0 ? .measured(milliseconds) : .failed }
 
     enum Tier: CaseIterable, Sendable { case low, slow, high, failed, untested }
@@ -58,7 +69,7 @@ enum Delay: Equatable, Hashable, Sendable {
     var tier: Tier {
         switch self {
         case .untested: .untested
-        case .failed: .failed
+        case .failed, .timedOut, .missing: .failed
         case .measured(let ms): ms < 200 ? .low : ms < 800 ? .slow : .high
         }
     }
@@ -66,7 +77,7 @@ enum Delay: Equatable, Hashable, Sendable {
     var order: Int {
         switch self {
         case .measured(let ms): ms
-        case .failed: .max - 1
+        case .failed, .timedOut, .missing: .max - 1
         case .untested: .max
         }
     }

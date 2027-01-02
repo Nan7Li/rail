@@ -106,6 +106,10 @@ jobs:
               sleep 5
               xcrun simctl io "$id" screenshot "shots/$tab-$look.png"
             done
+            for extra in edit gallery; do
+              xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab home -$extra YES -demo
+              sleep 4; xcrun simctl io "$id" screenshot "shots/$extra-$look.png"
+            done
             xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab proxies -group "AI 服務" -demo
             sleep 4; xcrun simctl io "$id" screenshot "shots/picker-$look.png"
             xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab profiles -form YES -demo

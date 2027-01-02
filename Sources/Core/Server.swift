@@ -22,6 +22,10 @@ struct CoreSettings: Codable, Equatable, Sendable {
         var hostname = "rail-iphone"
         var exitNode = ""
         var subnets: [String] = []
+        // Optional, because older settings do not have them.
+        var acceptRoutes: Bool?
+        var authKey: String?
+        var controlURL: String?
     }
     /// Single switches that the engine adds to the configuration.
     struct Extra: Codable, Equatable, Sendable {

@@ -18,6 +18,8 @@ final class Store {
 
     static let samples = 40
     private(set) var history: [Traffic] = []
+    /// Counts the samples, so that the curve can move on with each.
+    private(set) var tick = 0
     private(set) var peak = Traffic(up: 0, down: 0)
     private(set) var total: Traffic?
     private(set) var memory: Int?
@@ -42,7 +44,7 @@ final class Store {
     /// The last thing that went wrong; the main view shows it once.
     var problem: String?
 
-    var testURL = "https://www.gstatic.com/generate_204"
+    var tests = DelayTest()
     private var live: Task<Void, Never>?
     private var logTask: Task<Void, Never>?
     private var testTask: Task<Void, Never>?
@@ -147,6 +149,7 @@ final class Store {
 
     private func add(_ value: Traffic) {
         history.append(value)
+        tick += 1
         if history.count > Self.samples { history.removeFirst(history.count - Self.samples) }
         peak = Traffic(up: max(peak.up, value.up), down: max(peak.down, value.down))
     }
@@ -283,33 +286,57 @@ final class Store {
             .min { delay(of: $0).order < delay(of: $1).order }
     }
 
-    /// Tests nodes one by one, ten at a time. The core's own group test is not used: it clears a manual choice.
+    /// Tests nodes one by one, five at a time: more handshakes at once slow each other down on a phone. The core's own group test is not used: it clears a manual choice.
     func test(_ names: [String]) {
         guard testTask == nil, !names.isEmpty else { return }
         testing = Set(names)
         progress = (0, names.count)
-        let (api, url, nodes) = (api, testURL, snapshot.nodes)
+        let nodes = names.map { ($0, snapshot.nodes[$0]) }
         testTask = Task {
             do {
                 try await withThrowingTaskGroup(of: (String, Delay).self) { group in
-                    var waiting = names.makeIterator()
+                    var waiting = nodes.makeIterator()
                     func next() {
-                        guard let name = waiting.next() else { return }
-                        group.addTask { (name, try await api.delay(of: name, provider: nodes[name]?.provider, url: url, timeout: 5000)) }
+                        guard let (name, node) = waiting.next() else { return }
+                        group.addTask { [self] in (name, try await probe(name, node)) }
                     }
-                    for _ in 0..<10 { next() }
+                    for _ in 0..<5 { next() }
+                    // Every change draws the nodes again, so results are shown a few times a second and not one by one.
+                    var found: [String: Delay] = [:], shown = ContinuousClock.now
                     while let (name, delay) = try await group.next() {
                         if Task.isCancelled { break }
-                        measured[name] = delay
-                        testing.remove(name)
-                        progress?.done += 1
+                        found[name] = delay
                         next()
+                        if shown.duration(to: .now) > .milliseconds(250) { show(found); found = [:]; shown = .now }
                     }
+                    if !Task.isCancelled { show(found) }
                 }
             } catch is CancellationError {} catch { if !Task.isCancelled { problem = error.localizedDescription } }
             // A test started after this one was stopped owns the state now.
             if !Task.isCancelled { finishTesting() }
         }
+    }
+
+    private func show(_ found: [String: Delay]) {
+        measured.merge(found) { $1 }
+        testing.subtract(found.keys)
+        progress?.done += found.count
+    }
+
+    /// The first try also has to look up the server and connect to it, so a node gets a second one.
+    func probe(_ name: String, _ node: Proxy?) async throws -> Delay {
+        let url = node?.type == "Direct" ? tests.direct : tests.proxy
+        let first = try await api.delay(of: name, provider: node?.provider, url: url, timeout: tests.seconds * 1000)
+        guard first == .failed || first == .timedOut else { return first }
+        return try await api.delay(of: name, provider: node?.provider, url: url, timeout: tests.seconds * 1000)
+    }
+
+    /// The delay test only says that it failed; a page read through the same node says why.
+    func reason(_ name: String) async -> String {
+        do {
+            let page = try await api.fetch("https://www.cloudflare.com/cdn-cgi/trace", via: name)
+            return L("這個節點能打開網頁，用了 \(page.ms) ms。可能是測速網址打不開，可以到「延遲測試」更換。")
+        } catch { return error.localizedDescription }
     }
 
     func stopTesting() { testTask?.cancel(); finishTesting() }

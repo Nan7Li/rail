@@ -40,11 +40,20 @@ enum Style {
     }
 }
 
+extension View {
+    /// The system's liquid glass, for what floats above the page. Before iOS 26 it is a plain blurred material.
+    @ViewBuilder func glass(_ shape: some Shape = Capsule()) -> some View {
+        if #available(iOS 26.0, *) { glassEffect(.regular.interactive(), in: shape) } else { background(.regularMaterial, in: shape) }
+    }
+}
+
 extension Delay {
     var label: String {
         switch self {
         case .untested: L("未測速")
         case .failed: L("連不上")
+        case .timedOut: L("超時")
+        case .missing: L("找不到節點")
         case .measured(let ms): "\(ms) ms"
         }
     }

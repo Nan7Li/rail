@@ -39,7 +39,7 @@ struct ProfilesView: View {
                     Section { NavigationLink(L("全局覆寫")) { LayerView(title: L("全局覆寫"), profile: nil) }.badge(library.global.count) } footer: { Text(L("對所有配置有效的修改，用 YAML 或 JavaScript 寫。")) }
                 }
             }
-            .surface()
+            .surface().statusBar()
             .navigationTitle(L("配置"))
             .refreshable { for profile in library.profiles where profile.url != nil { await session.change { try await library.update(profile.id) } } }
             .navigationDestination(for: UUID.self) { ProfileDetail(id: $0) }

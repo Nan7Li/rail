@@ -182,3 +182,15 @@ final class ProfileTests: XCTestCase {
         XCTAssertNil(route.rule)
     }
 }
+
+final class HomeWidgetTests: XCTestCase {
+    func testSmallWidgetsFillHalfRows() {
+        let (places, rows) = HomeWidget.places([.small, .medium, .small, .large, .small])
+        XCTAssertEqual(places, [.init(row: 0, column: 0), .init(row: 1, column: 0), .init(row: 0, column: 1), .init(row: 2, column: 0), .init(row: 4, column: 0)])
+        XCTAssertEqual(rows, 5)
+    }
+    func testOldTailscaleSettingsStillOpen() throws {
+        let old = try JSONDecoder().decode(CoreSettings.Tailscale.self, from: Data(#"{"hostname":"h","exitNode":"","subnets":[]}"#.utf8))
+        XCTAssertNil(old.authKey)
+    }
+}

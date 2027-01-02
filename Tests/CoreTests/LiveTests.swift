@@ -126,7 +126,7 @@ final class LiveTests: XCTestCase {
     @MainActor
     func testStoreGoesOnlineAndTests() async throws {
         let store = Store(api: api)
-        store.testURL = site
+        store.tests = DelayTest(proxy: site, direct: site, seconds: 1)
         store.start()
         for _ in 0..<50 where store.history.isEmpty || !store.isOnline { try await Task.sleep(for: .milliseconds(200)) }
         XCTAssertTrue(store.isOnline)

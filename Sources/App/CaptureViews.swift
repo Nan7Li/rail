@@ -20,7 +20,7 @@ struct CaptureView: View {
                     NavigationLink(value: MorePage.decrypt) { MorePage.decrypt.label }
                 } footer: { Text(L("先開啟 HTTPS 解密並安裝證書，才能看到內容。")) }
             }
-            if !store.isOnline { Text(L("先到概覽連接 VPN。")).font(.subheadline).foregroundStyle(Style.quiet) }
+            if !store.isOnline { Text(L("先連接 VPN。")).font(.subheadline).foregroundStyle(Style.quiet) }
             else if capturing || !flows.isEmpty {
                 ForEach(shown) { flow in NavigationLink { FlowView(flow: flow) { composing = $0 } } label: { FlowRow(flow: flow) } }
                 if shown.isEmpty { Text(flows.isEmpty ? L("還沒有抓到請求。打開要看的網站或 App 試試。") : L("沒有符合的請求")).font(.subheadline).foregroundStyle(Style.quiet) }
@@ -450,7 +450,7 @@ struct DNSLogView: View {
     var body: some View {
         let shown = entries.filter { search.isEmpty || $0.domain.localizedCaseInsensitiveContains(search) || $0.answers.contains { $0.contains(search) } }
         List {
-            if !store.isOnline { Text(L("先到概覽連接 VPN。")).foregroundStyle(Style.quiet) }
+            if !store.isOnline { Text(L("先連接 VPN。")).foregroundStyle(Style.quiet) }
             else if shown.isEmpty { Text(entries.isEmpty ? L("等待 DNS 查詢…") : L("沒有符合的記錄")).foregroundStyle(Style.quiet) }
             ForEach(shown) { entry in
                 VStack(alignment: .leading, spacing: 4) {

@@ -87,12 +87,13 @@ test('node pool', () => {
 test('what the app adds: rule sets, DNS and Tailscale', () => {
   const r = run([], {
     sets: [{ id: 'a', name: 'A', behavior: 'domain', format: 'mrs', url: 'https://x.test/a.mrs', target: 'Main', on: true }, { id: 'b', name: 'B', behavior: 'ipcidr', payload: '10.0.0.0/8\n# note\n', target: 'DIRECT', on: true }, { id: 'c', name: 'C', behavior: 'domain', payload: 'x', target: 'Gone', on: true }],
-    dns: { servers: ['tls://9.9.9.9'], realIP: false }, tailscale: { hostname: 'h', exitNode: '', subnets: ['192.168.9.0/24'] }, pins: ['DOMAIN,p.test,DIRECT'],
+    dns: { servers: ['tls://9.9.9.9'], realIP: false }, tailscale: { hostname: 'h', exitNode: '', subnets: ['192.168.9.0/24'], acceptRoutes: false, authKey: 'k', controlURL: 'https://c.test' }, pins: ['DOMAIN,p.test,DIRECT'],
     mitm: { on: true, all: true, hosts: ['bank.test'], blockQUIC: true, modules: [{ name: 'M', text: 'a', on: true }, { name: 'M', text: 'b', on: true }, { name: 'Off', text: 'c', on: false }] },
   })
   assert.deepEqual(r.config.rules.slice(0, 4), ['DOMAIN,p.test,DIRECT', 'IP-CIDR,192.168.9.0/24,TAILSCALE,no-resolve', 'RULE-SET,rail-a,Main', 'RULE-SET,rail-b,DIRECT,no-resolve'])
   assert.deepEqual(r.config['rule-providers']['rail-b'], { type: 'inline', behavior: 'ipcidr', payload: ['10.0.0.0/8'] })
   assert.deepEqual(r.config.dns.nameserver, ['tls://9.9.9.9']); assert.equal(r.config.mesh.tailscale.hostname, 'h')
+  assert.deepEqual([r.config.mesh.tailscale['accept-routes'], r.config.mesh.tailscale['auth-key'], r.config.mesh.tailscale['control-url']], [false, 'k', 'https://c.test'])
   assert.deepEqual(r.config.mitm.hostname, ['-bank.test', '*']); assert.deepEqual(r.config.mitm.modules.map(m => m.name), ['M', 'M 2'])
   assert.match(r.warnings.join(), /Gone/)
 })

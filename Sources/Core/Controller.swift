@@ -21,7 +21,7 @@ protocol Controlling: Sendable {
     func patch(_ change: ConfigChange) async throws
     func proxies() async throws -> ProxySnapshot
     func select(_ node: String, in group: String) async throws
-    /// Returns `.failed` when the node did not answer; throws only when the controller itself did not.
+    /// Returns `.failed`, `.timedOut` or `.missing` when the node did not answer; throws only when the controller itself did not.
     func delay(of node: String, provider: String?, url: String, timeout: Int) async throws -> Delay
     func rules() async throws -> [Rule]
     func ruleProviders() async throws -> [RuleProvider]
@@ -40,6 +40,10 @@ protocol Controlling: Sendable {
     func setAutomation(_ automation: Automation) async throws
     func revert(_ event: String) async throws
     func tailscale() async throws -> TailscaleStatus
+    /// With the saved key, or with a link that the status then holds.
+    func tailscaleLogin(byKey: Bool) async throws
+    func tailscaleLogout() async throws
+    func tailscalePing(_ address: String) async throws -> TailscalePing
     /// Makes the core download the country, network and site lists again.
     func updateLists() async throws
     /// Whether requests are kept for looking at. Reading them needs `Mitm.on`.
@@ -162,8 +166,13 @@ struct Controller: Controlling {
         var request = try request("\(path)?timeout=\(timeout)&url=\(Self.encode(url))")
         request.timeoutInterval = Double(timeout) / 1000 + 3
         let (status, data) = try await send(request)
-        // 503: the node failed. 504: it took too long. 404: it was removed meanwhile.
-        guard status == 200 else { return .failed }
+        switch status {
+        case 200: break
+        case 504: return .timedOut
+        case 404: return .missing
+        case 503: return .failed
+        default: throw ControllerError.refused(status, message(data))
+        }
         return Delay(milliseconds: (try? JSONDecoder().decode(Reply.self, from: data))?.delay ?? 0)
     }
 
@@ -209,6 +218,9 @@ struct Controller: Controlling {
     func setAutomation(_ automation: Automation) async throws { try await link.call("rail.setAutomation", Self.object(automation)) as Data }
     func revert(_ event: String) async throws { try await link.call("rail.revert", ["id": event]) as Data }
     func tailscale() async throws -> TailscaleStatus { try await link.call("mesh.status", ["network": "tailscale"]) }
+    func tailscaleLogin(byKey: Bool) async throws { try await link.call("mesh.login", ["network": "tailscale", "by": byKey ? "authKey" : "link"]) as Data }
+    func tailscaleLogout() async throws { try await link.call("mesh.logout", ["network": "tailscale"]) as Data }
+    func tailscalePing(_ address: String) async throws -> TailscalePing { try await link.call("mesh.ping", ["network": "tailscale", "addr": address, "timeoutMs": 5000]) }
     func updateLists() async throws { try await run("/configs/geo", method: "POST", timeout: 180) }
     func isCapturing() async throws -> Bool {
         struct Reply: Decodable { var capturing: Bool }

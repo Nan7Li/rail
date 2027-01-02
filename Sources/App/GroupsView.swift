@@ -25,7 +25,9 @@ struct GroupsView: View {
                     if groups.isEmpty { empty } else if kind == .nodes { nodes } else { cards(groups) }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
+                .animation(still ? nil : .smooth(duration: 0.25), value: kind)
             }
+            .statusBar()
             .background(Style.page.ignoresSafeArea())
             .navigationTitle(L("代理"))
             .toolbar {
@@ -146,6 +148,7 @@ private struct NodeTile: View {
     let chosen: Bool
     let color: Color
     var fill = Style.tile
+    @State private var reason: String?
     var body: some View {
         let info = store.snapshot.nodes[name]
         VStack(alignment: .leading, spacing: 6) {
@@ -153,18 +156,27 @@ private struct NodeTile: View {
             HStack(spacing: 4) {
                 Text(info?.now ?? info?.type ?? "").font(.caption2).foregroundStyle(Style.quiet).lineLimit(1)
                 Spacer(minLength: 0)
-                if info?.isBuiltIn != true { DelayLabel(delay: store.delay(of: name), busy: store.testing.contains(name)) }
+                if info?.isBuiltIn != true || info?.type == "Direct" { DelayLabel(delay: store.delay(of: name), busy: store.testing.contains(name)) }
             }
         }
         .padding(11).frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
         .background(chosen ? color.opacity(0.15) : fill, in: .rect(cornerRadius: 13))
         .contentShape(.rect)
         .accessibilityElement(children: .combine).accessibilityAddTraits(chosen ? .isSelected : [])
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 13))
+        .contextMenu {
+            if info?.isGroup == false, store.isOnline {
+                Button(L("測速"), systemImage: "bolt") { store.test([name]) }.disabled(store.progress != nil)
+                // The core knows nodes of a provider only inside it.
+                if info?.provider == nil { Button(L("查看失敗原因"), systemImage: "questionmark.circle") { Task { reason = await store.reason(name) } } }
+            }
+        }
+        .alert(name, isPresented: Binding { reason != nil } set: { if !$0 { reason = nil } }) { Button(L("好")) {} } message: { Text(reason ?? "") }
     }
 }
 
 /// A group's card after it has grown: the route on top, its nodes below.
-private struct NodePicker: View {
+struct NodePicker: View {
     @Environment(Store.self) private var store
     let group: Proxy
     let color: Color
@@ -172,6 +184,8 @@ private struct NodePicker: View {
     @State private var changed = 0
     /// How tall the nodes are, so that a small group gets a small card. Two to a row is a first guess.
     @State private var height: CGFloat?
+    /// The nodes come when the card has grown: laying out hundreds of them in every frame made it stutter.
+    @State private var grown = false
 
     var body: some View {
         let testable = store.snapshot.testable(in: group)
@@ -188,13 +202,14 @@ private struct NodePicker: View {
             }
             RouteLine(stops: ["iPhone"] + store.snapshot.route(from: group.name) + [L("網站")], color: color)
             ScrollView {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                if grown { LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(names, id: \.self) { name in
                         Button { pick(name) } label: { NodeTile(name: name, chosen: group.now == name, color: color) }
                             .buttonStyle(.plain).disabled(!group.isSelectable)
                     }
                 }
                 .background { GeometryReader { box in Color.clear.onChange(of: box.size.height, initial: true) { _, new in height = new } } }
+                .transition(.opacity) }
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: height ?? CGFloat((names.count + 1) / 2) * 74)
@@ -204,6 +219,7 @@ private struct NodePicker: View {
         .clipShape(.rect(cornerRadius: 26))
         .accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
         .sensoryFeedback(.success, trigger: changed)
+        .task { try? await Task.sleep(for: .milliseconds(280)); withAnimation(.easeOut(duration: 0.18)) { grown = true } }
     }
 
     private var names: [String] { var seen: Set<String> = []; return (group.all ?? []).filter { seen.insert($0).inserted } }
@@ -212,7 +228,7 @@ private struct NodePicker: View {
         Task { if await store.select(name, in: group.name) { changed += 1 } }
     }
     private func round(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(Style.text).frame(width: 44, height: 44).background(Style.tile, in: .circle) }
+        Button(action: action) { Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(Style.text).frame(width: 44, height: 44).contentShape(.circle).glass(Circle()) }
             .buttonStyle(.plain).accessibilityLabel(title)
     }
 }
