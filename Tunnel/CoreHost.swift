@@ -11,17 +11,18 @@ actor CoreHost {
     private let home: URL, port: Int, secret: String
     private var loaded = false, capturing = false
     /// Gives the system the port of the HTTP proxy, or 0 for none.
-    private let setProxy: @Sendable (Int) async throws -> Void
-    private var proxied = 0
+    private let setProxy: @Sendable (Int, [String]) async throws -> Void
+    private var proxied = 0, exceptions: [String] = []
     private var gate: Gate?
     private var saved: URL { home.appending(path: "config.json") }
     private var running: URL { home.appending(path: "running.json") }
 
     /// The Clash interface listens on `port`, the core's own sessions on the one after it.
-    init(home: URL, port: Int, secret: String, setProxy: @escaping @Sendable (Int) async throws -> Void = { _ in }) { self.setProxy = setProxy; self.home = home; self.port = port; self.secret = secret; automation = Automation(client: client, home: home); usage = Usage(client: client, home: home) }
+    init(home: URL, port: Int, secret: String, setProxy: @escaping @Sendable (Int, [String]) async throws -> Void = { _, _ in }) { self.setProxy = setProxy; self.home = home; self.port = port; self.secret = secret; automation = Automation(client: client, home: home); usage = Usage(client: client, home: home) }
 
     /// `fresh`: the app sends the configuration in a moment. Until then nothing may leave the phone unproxied.
-    func start(fresh: Bool, dns: [String], tunnel: Int32?, workers: UInt32 = 0) async throws {
+    /// `answered`: DNS servers that the core answers for, beside its own address.
+    func start(fresh: Bool, dns: [String], tunnel: Int32?, workers: UInt32 = 0, answered: [String] = [], refuseV6: Bool = false) async throws {
         if !fresh, !FileManager.default.fileExists(atPath: saved.path) { throw CoreSession.Failure(message: "no configuration yet, open the app first") }
         var options = ConcordIosOptions()
         options.worker_threads = workers
@@ -35,7 +36,7 @@ actor CoreHost {
         if let tunnel {
             let own = Self.addresses
             try await client.call("tun.start", ["source": ["kind": "inherited", "handle": concord_adopt_fd(tunnel)], "mtu": own.mtu,
-                                                "address": [own.v4 + "/30", own.v6 + "/126"], "dns": [own.dns]])
+                                                "address": [own.v4 + "/30", own.v6 + "/126"], "dns": [own.dns] + answered, "refuseIpv6": refuseV6])
         }
         if !fresh { await follow(try Data(contentsOf: saved)) }
         let gate = try Gate(port: port + 1, secret: secret) { [weak self] method, params in
@@ -91,6 +92,17 @@ actor CoreHost {
             try data.write(to: saved, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             if method == "rail.load" { await follow(data) }
             return [:] as [String: Any]
+        case "rail.lists": return Self.lists.compactMap { kind, names -> [String: Any]? in
+            for name in names {
+                guard let values = try? FileManager.default.attributesOfItem(atPath: home.appending(path: name).path), let date = values[.modificationDate] as? Date else { continue }
+                return ["kind": kind, "size": values[.size] as? Int ?? 0, "date": date.timeIntervalSince1970]
+            }
+            return nil
+        }
+        // Only starts it. The file gets a new date when it is done, also when its content was the newest already.
+        case "rail.updateList":
+            try await client.call("geo.update", ["type": params["kind"] as? String ?? ""])
+            return [:] as [String: Any]
         case "rail.usage": return await usage.report()
         case "rail.automation": return try await automation.status
         case "rail.setAutomation":
@@ -132,8 +144,9 @@ actor CoreHost {
         var port = rail?["httpProxy"] as? Int ?? 0
         // Apps would lose their connection if the system sent them to a port that is closed or belongs to another app.
         if port > 0, await !listens(port) { port = 0 }
-        guard port != proxied else { return }
-        do { try await setProxy(port); proxied = port } catch { Logger().error("proxy: \(error.localizedDescription, privacy: .public)") }
+        let around = port > 0 ? rail?["exceptions"] as? [String] ?? [] : []
+        guard port != proxied || around != exceptions else { return }
+        do { try await setProxy(port, around); (proxied, exceptions) = (port, around) } catch { Logger().error("proxy: \(error.localizedDescription, privacy: .public)") }
     }
 
     /// The core opens its port a moment after it accepted the configuration, and says so when it could not.
@@ -163,14 +176,23 @@ actor CoreHost {
         return withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(file, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } == 0
     }
 
+    /// The names of the core for its lists, and of the files it looks for.
+    private static let lists = [("MMDB", ["geoip.metadb"]), ("GEOSITE", ["geosite.dat", "GeoSite.dat"]), ("ASN", ["ASN.mmdb"])]
+
     /// The app decides how the core is reached and what listens; a subscription does not.
     static func clean(_ config: [String: Any]) -> [String: Any] {
         var config = config
+        let own = (config["rail"] as? [String: Any])?["lists"] as? [String: Any]
         for key in ["external-controller", "external-controller-tls", "external-controller-unix", "external-controller-pipe", "external-controller-cors", "external-ui",
                     "external-ui-url", "external-ui-name", "external-doh-server", "secret", "listeners", "tunnels", "ss-config", "vmess-config", "tuic-server",
                     "interface-name", "routing-mark", "ntp", "tun", "rail"] { config[key] = nil }
         config["find-process-mode"] = "off" // iOS does not tell which app a connection belongs to
-        config["geo-auto-update"] = false
+        let hours = own?["hours"] as? Int ?? 0
+        config["geo-auto-update"] = hours > 0
+        config["geo-update-interval"] = hours > 0 ? hours : nil
+        var sources = config["geox-url"] as? [String: Any] ?? [:]
+        for key in ["mmdb", "geosite", "asn"] { if let url = own?[key] as? String { sources[key] = url } }
+        config["geox-url"] = sources.isEmpty ? nil : sources
         var profile = config["profile"] as? [String: Any] ?? [:]
         profile["store-selected"] = true
         config["profile"] = profile

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import net from 'node:net'
 import http from 'node:http'
 import dgram from 'node:dgram'
+import { readFileSync } from 'node:fs'
 const wait = ms => new Promise(r => setTimeout(r, ms))
 function session(secret = 'test') {
   const socket = net.connect(19091, '127.0.0.1'), waiting = new Map(), events = []
@@ -86,6 +87,14 @@ await results({ httpProxy: 17890 }, 'DIRECT'); assert.equal((await a.call('rail.
 const other = net.createServer(s => s.destroy()); await new Promise(r => other.listen(19096, '127.0.0.1', r))
 await a.call('rail.load', { config: config({ 'mixed-port': 19096, rail: { httpProxy: 19096 } }) }); assert.equal((await a.call('rail.state')).httpProxy, 0)
 await a.call('rail.load', { config: config() }); other.close(); echo.close()
+// A list from the user's own address, which gets a new date also when it is the same file.
+const served = []; const files = http.createServer((q, s) => { served.push(q.url); s.end(readFileSync('build/core/geosite.dat')) }); await new Promise(r => files.listen(19093, '127.0.0.1', r))
+await a.call('rail.load', { config: config({ rules: ['GEOSITE,cn,DIRECT', 'MATCH,DIRECT'], rail: { lists: { geosite: 'http://127.0.0.1:19093/own.dat', hours: 168 } } }) })
+const site = async () => (await a.call('rail.lists')).find(l => l.kind === 'GEOSITE'), old = await site(); assert.ok(old.size > 1e5)
+await a.call('rail.updateList', { kind: 'GEOSITE' })
+for (let i = 0; i < 40 && (await site()).date <= old.date; i++) await wait(250)
+assert.ok((await site()).date > old.date); assert.ok(served.includes('/own.dat'))
+await a.call('rail.load', { config: config() }); files.close()
 console.log('tailscale', JSON.stringify(await a.raw('mesh.status', { network: 'tailscale' })))
 const usage = await a.call('rail.usage'); console.log('usage', JSON.stringify(usage))
 assert.ok(usage.all.down > 0 && usage.today.down === usage.all.down && usage.all.direct > 0)

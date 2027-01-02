@@ -100,7 +100,9 @@ actor Demo: Controlling {
     func tailscaleLogin(byKey: Bool) {}
     func tailscaleLogout() {}
     func tailscalePing(_ address: String) async throws -> TailscalePing { try await Task.sleep(for: .milliseconds(300)); return TailscalePing(latencyUs: 12_400, path: "direct", via: "192.0.2.4:41641") }
-    func updateLists() {}
+    private var files = [ListFile(kind: .geoip, size: 8_600_000, date: Date.now.timeIntervalSince1970 - 259_200), ListFile(kind: .geosite, size: 4_400_000, date: Date.now.timeIntervalSince1970 - 259_200)]
+    func lists() -> [ListFile] { files }
+    func updateList(_ kind: ListFile.Kind) { files = files.filter { $0.kind != kind } + [ListFile(kind: kind, size: 8_600_000, date: Date.now.timeIntervalSince1970)] }
     private var logging = false
     func isLogging() -> Bool { logging }
     func httpProxy() -> Int { 0 }

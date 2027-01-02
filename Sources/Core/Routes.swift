@@ -27,4 +27,11 @@ struct Routes: Codable, Equatable, Sendable {
     var split = false
     var hideIcon = false
     var bypass: [String] = []
+    // Optional, because older settings do not have them.
+    /// IPv6 that enters the tunnel is refused at once, so apps take IPv4.
+    var refuseV6: Bool?
+    /// DNS servers whose queries Rail answers itself. Nil is only the system's own, empty is every server.
+    var hijack: [String]?
+    /// For the core, which reads 0.0.0.0 as every server.
+    var answered: [String] { hijack.map { $0.isEmpty ? ["0.0.0.0"] : $0.filter { Range($0) != nil && !$0.contains("/") } } ?? [] }
 }

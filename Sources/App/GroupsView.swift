@@ -55,7 +55,11 @@ struct GroupsView: View {
         print("FRAMES done"); fflush(stdout)
     }
 
-    private func show(_ name: String?) { session.picking = name }
+    private func show(_ name: String?) {
+        // About where a card is, so the measured movement is the real one.
+        if name != nil { session.pickedFrom = CGRect(x: 16, y: 240, width: 175, height: 110) }
+        session.picking = name
+    }
 
     @ViewBuilder private var empty: some View {
         if store.config?.runMode == .direct {
@@ -69,8 +73,7 @@ struct GroupsView: View {
         let shown = groups.filter { GroupLook.isRegion($0.name) == (kind == .region) }
         return LazyVGrid(columns: columns, spacing: Space.gap) {
             ForEach(shown) { group in
-                Button { show(group.name) } label: { GroupCard(group: group) }
-                    .buttonStyle(.plain)
+                PickerButton(group: group.name) { GroupCard(group: group) }
             }
         }
         .overlay { if shown.isEmpty { Text(L("這個分類沒有代理組")).font(.subheadline).foregroundStyle(Style.quiet).padding(.top, 80) } }

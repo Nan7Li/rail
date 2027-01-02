@@ -110,7 +110,6 @@ DNS 記錄	DNS 记录	DNS log
 網絡診斷	网络诊断	Network diagnostics
 規則集	规则集	Rule sets
 自動切換	自动切换	Automation
-網絡設定	网络设置	Network settings
 VPN 路由	VPN 路由	VPN routing
 地理資料庫	地理数据库	Geo data
 備份與還原	备份与还原	Back up and restore
@@ -303,9 +302,6 @@ iPhone 同時只能開一個 VPN。用這個功能，可以一邊用代理，一
 出口節點	出口节点	Exit node
 這部手機的名稱	这部手机的名称	Name of this phone
 子網，例如 192.168.1.0/24	子网，例如 192.168.1.0/24	Subnets, such as 192.168.1.0/24
-上次更新	上次更新	Last updated
-隨 App 附帶	随 App 附带	Came with the app
-GEOIP 和 GEOSITE 規則用的國家與網站清單，來自 MetaCubeX/meta-rules-dat。	GEOIP 和 GEOSITE 规则用的国家与网站列表，来自 MetaCubeX/meta-rules-dat。	Country and site lists for GEOIP and GEOSITE rules, from MetaCubeX/meta-rules-dat.
 匯出備份	导出备份	Export backup
 包含所有配置、節點、規則集和設定。檔案沒有加密，裡面有節點密碼，請放在安全的地方。	包含所有配置、节点、规则集和设置。文件没有加密，里面有节点密码，请放在安全的地方。	Holds all profiles, nodes, rule sets and settings. The file is not encrypted and contains node passwords, so keep it somewhere safe.
 從備份還原	从备份还原	Restore from backup
@@ -413,7 +409,6 @@ VoLTE、Wi-Fi 通話、彩信和語音信箱等也交給 Rail。有些電訊商�
 查一個網站會符合哪條規則。	查一个网站会符合哪条规则。	See which rule a site matches.
 按國家和網站分流用的資料。	按国家和网站分流用的数据。	Data for routing by country and site.
 節點失效或換了網絡時，自動換節點。	节点失效或换了网络时，自动换节点。	Changes the node when one fails or the network changes.
-DNS、IPv6、端口和日誌級別。	DNS、IPv6、端口和日志级别。	DNS, IPv6, ports and log level.
 哪些地址不經過 VPN。	哪些地址不经过 VPN。	Addresses that stay outside the VPN.
 系統服務是否經過 VPN，一般不用改。	系统服务是否经过 VPN，一般不用改。	Whether system services use the VPN. Usually left alone.
 查看 App 發出的請求。	查看 App 发出的请求。	See the requests that apps send.
@@ -564,7 +559,6 @@ QUIC、STUN，以及節點不支援 UDP 時怎麼辦。	QUIC、STUN，以及节�
 節點的 TLS 連線看起來像哪個瀏覽器。	节点的 TLS 连接看起来像哪个浏览器。	Which browser the TLS connections of nodes look like.
 代理模式	代理模式	Proxy mode
 HTTP 代理 + TUN	HTTP 代理 + TUN	HTTP proxy + TUN
-端口 {0} 打不開，可能被其他 App 佔用，現在只用 TUN。可以在「網絡設定」換一個端口。	端口 {0} 打不开，可能被其他 App 占用，现在只用 TUN。可以在「网络设置」换一个端口。	Port {0} could not be opened. Another app may be using it, so only TUN is active. You can choose another port in Network settings.
 TUN 接管所有流量。加上 HTTP 代理後，網頁等 HTTP 連線直接把域名交給 Rail，其他流量仍走 TUN；有些 App 看到代理會拒絕使用。	TUN 接管所有流量。加上 HTTP 代理后，网页等 HTTP 连接直接把域名交给 Rail，其他流量仍走 TUN；有些 App 看到代理会拒绝使用。	TUN takes all traffic. With the HTTP proxy, web pages and other HTTP connections hand their host names straight to Rail, and everything else still uses TUN. Some apps refuse to work when they see a proxy.
 本機端口	本机端口	Local port
 端口只在開啟「允許區域網連接」或 HTTP 代理時使用。	端口只在开启「允许局域网连接」或 HTTP 代理时使用。	The port is only used with LAN access or the HTTP proxy.
@@ -578,3 +572,33 @@ UDP 回落策略	UDP 回落策略	UDP fallback
 預設用每個節點自己的設定。	默认用每个节点自己的设置。	By default every node uses its own setting.
 所有用 TLS 的節點都有效。	所有用 TLS 的节点都有效。	Works for every node with TLS.
 只有 REALITY 節點能完整模擬這幾種，其他 TLS 節點會改用 Chrome。由 proxy-providers 下載的節點不受這一頁影響。	只有 REALITY 节点能完整模拟这几种，其他 TLS 节点会改用 Chrome。由 proxy-providers 下载的节点不受这一页影响。	Only REALITY nodes can imitate these fully; other TLS nodes use Chrome instead. Nodes downloaded by proxy-providers are not affected by this page.
+自己的	自己的	Own servers
+域名與地址	域名与地址	Names and addresses
+繞過 {0} 項	绕过 {0} 项	{0} bypassed
+路由	路由	Routes
+端口 {0} 打不開，可能被其他 App 佔用，現在只用 TUN。請在下面換一個端口。	端口 {0} 打不开，可能被其他 App 占用，现在只用 TUN。请在下面换一个端口。	Port {0} could not be opened. Another app may be using it, so only TUN is active. Choose another port below.
+繞過代理	绕过代理	Bypass proxy
+這些域名不用 HTTP 代理，改走 TUN，仍然按規則分流。一行一個，例如 *.example.com。	这些域名不用 HTTP 代理，改走 TUN，仍然按规则分流。一行一个，例如 *.example.com。	These domains use the TUN instead of the HTTP proxy. Your rules still apply. One per line, for example *.example.com.
+DNS 劫持	DNS 劫持	DNS hijacking
+只有系統的	只有系统的	System DNS only
+指定的伺服器	指定的服务器	Chosen servers
+這個地址不對：{0}	这个地址不对：{0}	This address is not valid: {0}
+有些 App 自己查 8.8.8.8 之類的伺服器。劫持後由 Rail 回答，才能按域名分流。只對 53 端口有效，加密的 DNS 不受影響。一行一個 IP。	有些 App 自己查 8.8.8.8 之类的服务器。劫持后由 Rail 回答，才能按域名分流。只对 53 端口有效，加密的 DNS 不受影响。一行一个 IP。	Some apps ask servers such as 8.8.8.8 themselves. With hijacking Rail answers them, so domain rules work. This only covers port 53, not encrypted DNS. One IP per line.
+更改劫持在下次連接 VPN 時生效。	更改劫持在下次连接 VPN 时生效。	Changes to hijacking take effect the next time the VPN connects.
+查詢 IPv6 地址	查询 IPv6 地址	Look up IPv6 addresses
+開啟後會同時查詢 IPv4 和 IPv6 地址。節點或網絡不支援 IPv6 時，關閉比較穩定。	开启后会同时查询 IPv4 和 IPv6 地址。节点或网络不支持 IPv6 时，关闭比较稳定。	When on, both IPv4 and IPv6 addresses are looked up. Off is more reliable if your nodes or network lack IPv6.
+交給 Rail	交给 Rail	Send to Rail
+拒絕	拒绝	Refuse
+App 直接發出的 IPv6	App 直接发出的 IPv6	IPv6 sent by apps
+拒絕後，App 會馬上改用 IPv4。兩種做法都不會讓 IPv6 繞過 VPN。	拒绝后，App 会马上改用 IPv4。两种做法都不会让 IPv6 绕过 VPN。	When refused, apps switch to IPv4 at once. Neither choice lets IPv6 go around the VPN.
+自動更新	自动更新	Automatic updates
+每 {0} 天	每 {0} 天	Every {0} days
+連接 VPN 時在背景檢查，只更新規則用到的資料庫。	连接 VPN 时在后台检查，只更新规则用到的数据库。	Checked in the background while the VPN is connected. Only databases that your rules use are updated.
+按國家分流用的 IP 資料，來自 MetaCubeX/meta-rules-dat。	按国家分流用的 IP 数据，来自 MetaCubeX/meta-rules-dat。	IP data for country rules, from MetaCubeX/meta-rules-dat.
+按網站分流用的域名資料，來自 MetaCubeX/meta-rules-dat。	按网站分流用的域名数据，来自 MetaCubeX/meta-rules-dat。	Domain data for site rules, from MetaCubeX/meta-rules-dat.
+IP-ASN 規則用的電訊商資料，來自 MaxMind 的 GeoLite2。約 9 MB，用到時才下載。	IP-ASN 规则用的运营商数据，来自 MaxMind 的 GeoLite2。约 9 MB，用到时才下载。	Network operator data for IP-ASN rules, from MaxMind GeoLite2. About 9 MB, downloaded when needed.
+自訂	自定义	Custom
+資料日期	数据日期	Data from
+還沒有下載	还没有下载	Not downloaded yet
+檢查更新	检查更新	Check for updates
+沒有更新成功，原因在日誌裡。	没有更新成功，原因在日志里。	The update did not succeed. See the logs for the reason.

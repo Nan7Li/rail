@@ -190,78 +190,232 @@ struct AutomationView: View {
     }
 }
 
-// MARK: Network
+// MARK: Connecting
 
-struct NetworkView: View {
+/// Everything about the connection on one page. A row shows what is set, so that nothing has to be opened just to look.
+struct ConnectingView: View {
     @Environment(Session.self) private var session
-    @State private var draft = CoreSettings()
-    @State private var servers = ""
-    @State private var port = ""
-    @State private var realIP = ""
-    @State private var hosts = ""
+    @Environment(Store.self) private var store
     @State private var busy = false
 
-    private func extra(_ key: WritableKeyPath<CoreSettings.Extra, Bool>) -> Binding<Bool> {
-        Binding { draft.extra?[keyPath: key] ?? false } set: { on in var extra = draft.extra ?? .init(); extra[keyPath: key] = on; draft.extra = extra }
+    var body: some View {
+        List {
+            Section {
+                Toggle(L("自動連接"), isOn: Binding { session.vpn.onDemand } set: { on in Task { await session.setOnDemand(on) } }).disabled(session.isDemo || session.vpn.status == .invalid)
+                row(.automation, session.automation.failover.on || !session.automation.scenes.isEmpty ? L("開啟") : L("關閉"))
+            } footer: { Text(L("自動連接會在有網絡時接上 VPN，要先手動連接過一次才能開啟。")) }
+            Section {
+                row(.mode, session.settings.httpProxy == true ? L("HTTP 代理 + TUN") : "TUN")
+                row(.udp, session.settings.udpFallback?.rawValue.uppercased() ?? "")
+                row(.tls, FingerprintView.name(session.settings.fingerprint))
+            } header: { Text(L("代理")) }
+            Section {
+                row(.resolver, session.settings.usedDNS == nil ? L("跟隨訂閱") : L("自己的"))
+                row(.ip, IPView.name(session.settings.ipv6))
+            } header: { Text(L("域名與地址")) }
+            Section {
+                row(.routes, session.settings.routes.map { $0.bypass.isEmpty ? "" : L("繞過 \($0.bypass.count) 項") } ?? "")
+                row(.system, session.settings.routes?.system == true ? L("開啟") : L("關閉"))
+            } header: { Text(L("路由")) }
+            Section { Toggle(L("識別連線的域名（SNI）"), isOn: extra(\.sniff)).disabled(busy) } footer: { Text(L("只有 IP 的連線，也能按域名規則分流。")) }
+            Section { Toggle(L("切換節點時關閉連線"), isOn: extra(\.closeOnSwitch)).disabled(busy) } footer: { Text(L("經過這個代理組的舊連線會立即改用新節點。")) }
+            Section {
+                Toggle(L("允許區域網連接"), isOn: Binding { (store.isOnline ? store.config?.allowLan : session.settings.allowLan) ?? false } set: { on in
+                    Task { await session.set(.allowLan(on, port: session.settings.localPort, stays: session.settings.httpProxy == true)) }
+                })
+            } footer: { Text(L("同一個網絡裡的其他裝置，可以經過這部手機上網。")) }
+            Section {
+                Picker(L("日誌級別"), selection: Binding { session.settings.logLevel } set: { new in change { $0.logLevel = new } }) {
+                    Text(L("跟隨訂閱")).tag(String?.none)
+                    ForEach(["silent", "error", "warning", "info", "debug"], id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+                .disabled(busy)
+            }
+        }
+        .listSectionSpacing(14)
+        .settings(MorePage.connecting.title)
     }
+
+    private func row(_ page: MorePage, _ value: String) -> some View {
+        NavigationLink(value: page) { LabeledContent { Text(value).lineLimit(1) } label: { page.label } }
+    }
+    private func extra(_ key: WritableKeyPath<CoreSettings.Extra, Bool>) -> Binding<Bool> {
+        Binding { session.settings.extra?[keyPath: key] ?? false } set: { on in change { var extra = $0.extra ?? .init(); extra[keyPath: key] = on; $0.extra = extra } }
+    }
+    private func change(_ action: @escaping (inout CoreSettings) -> Void) { busy = true; Task { await session.edit(action); busy = false } }
+}
+
+/// One choice of a list, with a tick on the one in use.
+struct ChoiceRow: View {
+    let title: String
+    let isOn: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button { if !isOn { choose() } } label: {
+            HStack { Text(title).foregroundStyle(Style.text); Spacer(); if isOn { Image(systemName: "checkmark").foregroundStyle(Style.accent) } }.contentShape(.rect)
+        }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+// MARK: Proxy mode
+
+struct ProxyModeView: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+    @State private var busy = false
+    /// The user wants the HTTP proxy, but its port could not be opened.
+    @State private var failed = false
+    @State private var port = ""
+    @State private var around = ""
 
     var body: some View {
         Form {
             Section {
-                Toggle(L("使用自己的 DNS"), isOn: Binding { draft.dnsOn ?? false } set: { draft.dnsOn = $0 })
-                if draft.dnsOn == true {
-                    TextEditor(text: $servers).code().frame(minHeight: 90).accessibilityLabel(L("DNS 伺服器"))
-                    Toggle(L("返回真實 IP"), isOn: Binding { draft.dns?.realIP ?? false } set: { draft.dns = .init(servers: draft.dns?.servers ?? [], realIP: $0) })
+                ChoiceRow(title: "TUN", isOn: session.settings.httpProxy != true) { change { $0.httpProxy = nil } }
+                ChoiceRow(title: L("HTTP 代理 + TUN"), isOn: session.settings.httpProxy == true) { change { $0.httpProxy = true } }
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if failed { Text(L("端口 \(String(session.settings.localPort)) 打不開，可能被其他 App 佔用，現在只用 TUN。請在下面換一個端口。")).foregroundStyle(Style.bad) }
+                    Text(L("TUN 接管所有流量。加上 HTTP 代理後，網頁等 HTTP 連線直接把域名交給 Rail，其他流量仍走 TUN；有些 App 看到代理會拒絕使用。"))
                 }
-            } header: { Text("DNS") } footer: { Text(L("取代訂閱裡的 DNS 伺服器。一行一個，例如 https://dns.alidns.com/dns-query 或 tls://1.1.1.1。預設用虛擬 IP，按域名分流更準。")) }
-            Section {
-                TextEditor(text: $realIP).code().frame(minHeight: 70).accessibilityLabel(L("真實 IP 的域名"))
-            } header: { Text(L("真實 IP 的域名")) } footer: { Text(L("虛擬 IP 模式下，這些域名仍然返回真實地址，適合遊戲和區域網裝置。一行一個，+.example.com 包含子域名。")) }
-            Section {
-                TextEditor(text: $hosts).code().frame(minHeight: 70).accessibilityLabel(L("域名映射"))
-            } header: { Text(L("域名映射")) } footer: { Text(L("把域名指到固定的地址或另一個域名。一行一個，例如 nas.home 192.168.1.2。")) }
-            Section { Toggle(L("識別連線的域名（SNI）"), isOn: extra(\.sniff)) } footer: { Text(L("只有 IP 的連線，也能按域名規則分流。")) }
-            Section { Toggle(L("切換節點時關閉連線"), isOn: extra(\.closeOnSwitch)) } footer: { Text(L("經過這個代理組的舊連線會立即改用新節點。")) }
-            Section {
-                Picker("IPv6", selection: $draft.ipv6) { Text(L("跟隨訂閱")).tag(Bool?.none); Text(L("開啟")).tag(Bool?.some(true)); Text(L("關閉")).tag(Bool?.some(false)) }
-                LabeledContent(L("本機端口")) { TextField("7890", text: $port).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
-            } footer: { Text(L("端口只在開啟「允許區域網連接」或 HTTP 代理時使用。")) }
-            Section {
-                Picker(L("日誌級別"), selection: $draft.logLevel) {
-                    Text(L("跟隨訂閱")).tag(String?.none)
-                    ForEach(["silent", "error", "warning", "info", "debug"], id: \.self) { Text($0).tag(String?.some($0)) }
+            }
+            if session.settings.httpProxy == true {
+                Section { TextEditor(text: $around).code().frame(minHeight: 70).accessibilityLabel(L("繞過代理")) } header: { Text(L("繞過代理")) } footer: {
+                    Text(L("這些域名不用 HTTP 代理，改走 TUN，仍然按規則分流。一行一個，例如 *.example.com。"))
                 }
-                Picker(L("統一延遲"), selection: $draft.unifiedDelay) { Text(L("跟隨訂閱")).tag(Bool?.none); Text(L("開啟")).tag(Bool?.some(true)); Text(L("關閉")).tag(Bool?.some(false)) }
-            } footer: { Text(L("統一延遲會去掉建立連線的時間，讓不同協議的延遲可以互相比較。")) }
+            }
+            Section { LabeledContent(L("本機端口")) { TextField("7890", text: $port).keyboardType(.numberPad).multilineTextAlignment(.trailing) } } footer: { Text(L("端口只在開啟「允許區域網連接」或 HTTP 代理時使用。")) }
         }
-        .settings(L("網絡設定"))
+        .disabled(busy)
+        .settings(L("代理模式"))
+        .toolbar { ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button(L("儲存")) { if let next { change { $0 = next } } }.disabled(next == nil || next == session.settings) } } }
+        .onAppear { port = session.settings.port.map(String.init) ?? ""; around = (session.settings.proxyExceptions ?? []).joined(separator: "\n") }
+        .task(id: store.status) { await check() }
+    }
+
+    /// Nil while the port cannot be used.
+    private var next: CoreSettings? {
+        var next = session.settings
+        if port.isEmpty { next.port = nil } else { guard let number = Int(port), (1024...65535).contains(number) else { return nil }; next.port = number }
+        let names = words(around)
+        next.proxyExceptions = names.isEmpty ? nil : names
+        return next
+    }
+    private func change(_ action: @escaping (inout CoreSettings) -> Void) { busy = true; Task { await session.edit(action); await check(); busy = false } }
+    private func check() async {
+        guard !session.isDemo, store.isOnline, session.settings.httpProxy == true else { failed = false; return }
+        if let port = try? await store.api.httpProxy() { failed = port == 0 }
+    }
+}
+
+// MARK: DNS
+
+struct ResolverView: View {
+    private enum Hijack: Hashable { case system, some, all }
+    @Environment(Session.self) private var session
+    @State private var on = false
+    @State private var real = false
+    @State private var servers = ""
+    @State private var realIP = ""
+    @State private var hosts = ""
+    @State private var hijack = Hijack.system
+    @State private var hijacked = ""
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(L("使用自己的 DNS"), isOn: $on)
+                if on {
+                    TextEditor(text: $servers).code().frame(minHeight: 90).accessibilityLabel(L("DNS 伺服器"))
+                    Toggle(L("返回真實 IP"), isOn: $real)
+                }
+            } footer: { Text(L("取代訂閱裡的 DNS 伺服器。一行一個，例如 https://dns.alidns.com/dns-query 或 tls://1.1.1.1。預設用虛擬 IP，按域名分流更準。")) }
+            Section { TextEditor(text: $realIP).code().frame(minHeight: 70).accessibilityLabel(L("真實 IP 的域名")) } header: { Text(L("真實 IP 的域名")) } footer: {
+                Text(L("虛擬 IP 模式下，這些域名仍然返回真實地址，適合遊戲和區域網裝置。一行一個，+.example.com 包含子域名。"))
+            }
+            Section { TextEditor(text: $hosts).code().frame(minHeight: 70).accessibilityLabel(L("域名映射")) } header: { Text(L("域名映射")) } footer: {
+                Text(L("把域名指到固定的地址或另一個域名。一行一個，例如 nas.home 192.168.1.2。"))
+            }
+            Section {
+                Picker(L("DNS 劫持"), selection: $hijack) { Text(L("只有系統的")).tag(Hijack.system); Text(L("指定的伺服器")).tag(Hijack.some); Text(L("全部")).tag(Hijack.all) }
+                if hijack == .some { TextEditor(text: $hijacked).code().frame(minHeight: 70).accessibilityLabel(L("DNS 劫持")) }
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let wrong { Text(L("這個地址不對：\(wrong)")).foregroundStyle(Style.bad) }
+                    Text(L("有些 App 自己查 8.8.8.8 之類的伺服器。劫持後由 Rail 回答，才能按域名分流。只對 53 端口有效，加密的 DNS 不受影響。一行一個 IP。"))
+                    Text(L("更改劫持在下次連接 VPN 時生效。"))
+                }
+            }
+        }
+        .settings("DNS")
         .toolbar { ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button(L("儲存")) { Task { await save() } }.disabled(next == nil || next == session.settings) } } }
         .onAppear(perform: load)
     }
 
+    private var wrong: String? { hijack == .some ? words(hijacked).first { $0.contains("/") || Routes.Range($0) == nil } : nil }
     private func load() {
-        draft = session.settings
-        servers = (draft.dns?.servers ?? ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]).joined(separator: "\n")
-        port = draft.port.map(String.init) ?? ""
-        realIP = (draft.extra?.realIP ?? []).joined(separator: "\n")
-        hosts = (draft.extra?.hosts ?? []).joined(separator: "\n")
+        let now = session.settings
+        on = now.dnsOn ?? false
+        real = now.dns?.realIP ?? false
+        servers = (now.dns?.servers ?? ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]).joined(separator: "\n")
+        realIP = (now.extra?.realIP ?? []).joined(separator: "\n")
+        hosts = (now.extra?.hosts ?? []).joined(separator: "\n")
+        hijack = now.routes?.hijack.map { $0.isEmpty ? .all : .some } ?? .system
+        hijacked = (now.routes?.hijack ?? []).joined(separator: "\n")
     }
     /// Nil while something in the form cannot be used.
     private var next: CoreSettings? {
-        var next = draft
-        if next.dnsOn == true {
+        var next = session.settings
+        if on != (next.dnsOn ?? false) { next.dnsOn = on }
+        if on {
             let list = words(servers)
             guard !list.isEmpty else { return nil }
-            next.dns = .init(servers: list, realIP: draft.dns?.realIP ?? false)
+            next.dns = .init(servers: list, realIP: real)
         }
-        if port.isEmpty { next.port = nil } else { guard let number = Int(port), (1024...65535).contains(number) else { return nil }; next.port = number }
         let names = words(realIP), lines = hosts.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         if next.extra != nil || !names.isEmpty || !lines.isEmpty { var extra = next.extra ?? .init(); (extra.realIP, extra.hosts) = (names, lines); next.extra = extra }
-        // These two may have changed on the overview meanwhile.
-        (next.mode, next.allowLan) = (session.settings.mode, session.settings.allowLan)
+        let list = words(hijacked)
+        if hijack == .some, list.isEmpty || wrong != nil { return nil }
+        let wanted: [String]? = hijack == .system ? nil : hijack == .all ? [] : list
+        if wanted != next.routes?.hijack { var routes = next.routes ?? .init(); routes.hijack = wanted; next.routes = routes }
         return next
     }
     private func save() async { guard let next else { return }; busy = true; _ = await session.setSettings(next); busy = false }
+}
+
+// MARK: IPv6
+
+struct IPView: View {
+    @Environment(Session.self) private var session
+    @State private var busy = false
+    static func name(_ value: Bool?) -> String { value.map { $0 ? L("開啟") : L("關閉") } ?? L("跟隨訂閱") }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach([nil, true, false] as [Bool?], id: \.self) { value in
+                    ChoiceRow(title: Self.name(value), isOn: session.settings.ipv6 == value) { change { $0.ipv6 = value } }
+                }
+            } header: { Text(L("查詢 IPv6 地址")) } footer: { Text(L("開啟後會同時查詢 IPv4 和 IPv6 地址。節點或網絡不支援 IPv6 時，關閉比較穩定。")) }
+            Section {
+                ChoiceRow(title: L("交給 Rail"), isOn: !refuses) { refuse(false) }
+                ChoiceRow(title: L("拒絕"), isOn: refuses) { refuse(true) }
+            } header: { Text(L("App 直接發出的 IPv6")) } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("拒絕後，App 會馬上改用 IPv4。兩種做法都不會讓 IPv6 繞過 VPN。"))
+                    Text(L("更改在下次連接 VPN 時生效。"))
+                }
+            }
+        }
+        .disabled(busy)
+        .settings("IPv6")
+    }
+    private var refuses: Bool { session.settings.routes?.refuseV6 == true }
+    private func refuse(_ on: Bool) { change { var routes = $0.routes ?? .init(); routes.refuseV6 = on ? true : nil; $0.routes = routes } }
+    private func change(_ action: @escaping (inout CoreSettings) -> Void) { busy = true; Task { await session.edit(action); busy = false } }
 }
 
 // MARK: UDP
@@ -319,50 +473,76 @@ struct FingerprintView: View {
         .settings(L("TLS 指紋"))
     }
 
+    static func name(_ value: String?) -> String {
+        switch value { case nil: L("跟隨節點"); case "none": L("不模擬"); case "chrome120": "Chrome 120"; case "ios": "Safari iOS"; case let name?: name.capitalized }
+    }
     private func row(_ value: String?, _ title: String) -> some View {
-        let isOn = session.settings.fingerprint == value
-        return Button {
-            guard !isOn else { return }
-            var next = session.settings
-            next.fingerprint = value
-            busy = true
-            Task { _ = await session.setSettings(next); busy = false }
-        } label: {
-            HStack { Text(title).foregroundStyle(Style.text); Spacer(); if isOn { Image(systemName: "checkmark").foregroundStyle(Style.accent) } }.contentShape(.rect)
-        }
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        ChoiceRow(title: title, isOn: session.settings.fingerprint == value) { busy = true; Task { await session.edit { $0.fingerprint = value }; busy = false } }
     }
 }
 
 // MARK: Lists
 
 struct ListsView: View {
-    private static let key = "listsUpdated-" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+    @Environment(Session.self) private var session
     @Environment(Store.self) private var store
-    // A new version of the app brings its own lists.
-    @AppStorage(key) private var updated = 0.0
+    @State private var files: [ListFile] = []
+    @State private var draft = CoreSettings.Lists()
+    @State private var updating: ListFile.Kind?
+    @State private var failed: ListFile.Kind?
     @State private var busy = false
-    @State private var done = false
 
     var body: some View {
         Form {
             Section {
-                LabeledContent(L("上次更新"), value: updated > 0 ? Date(timeIntervalSince1970: updated).formatted(date: .numeric, time: .shortened) : L("隨 App 附帶"))
-                Button { Task { await update() } } label: { HStack { Text(L("立即更新")); Spacer(); if busy { ProgressView() } else if done { Image(systemName: "checkmark").foregroundStyle(Style.good) } } }
-                    .disabled(busy || !store.isOnline)
-            } footer: { Text(store.isOnline ? L("GEOIP 和 GEOSITE 規則用的國家與網站清單，來自 MetaCubeX/meta-rules-dat。") : L("先連接 VPN。")) }
+                Picker(L("自動更新"), selection: $draft.days) { Text(L("關閉")).tag(0); ForEach([1, 3, 7, 30], id: \.self) { Text(L("每 \($0) 天")).tag($0) } }
+            } footer: { Text(L("連接 VPN 時在背景檢查，只更新規則用到的資料庫。")) }
+            list(.geoip, "GEOIP", \.geoip, L("按國家分流用的 IP 資料，來自 MetaCubeX/meta-rules-dat。"))
+            list(.geosite, "GEOSITE", \.geosite, L("按網站分流用的域名資料，來自 MetaCubeX/meta-rules-dat。"))
+            list(.asn, "ASN", \.asn, L("IP-ASN 規則用的電訊商資料，來自 MaxMind 的 GeoLite2。約 9 MB，用到時才下載。"))
         }
         .settings(L("地理資料庫"))
+        .toolbar { ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button(L("儲存")) { Task { await save() } }.disabled(!valid || draft == (session.settings.lists ?? .init())) } } }
+        .onAppear { draft = session.settings.lists ?? .init() }
+        .task(id: store.isOnline) { await read() }
     }
 
-    private func update() async {
-        (busy, done) = (true, false)
-        defer { busy = false }
-        do {
-            try await store.api.updateLists()
-            updated = Date.now.timeIntervalSince1970
-            done = true
-        } catch { store.problem = error.localizedDescription }
+    private func list(_ kind: ListFile.Kind, _ title: String, _ key: WritableKeyPath<CoreSettings.Lists, String?>, _ hint: String) -> some View {
+        let file = files.first { $0.kind == kind }
+        return Section {
+            Picker(L("來源"), selection: Binding { draft[keyPath: key] != nil } set: { draft[keyPath: key] = $0 ? "" : nil }) { Text(L("預設")).tag(false); Text(L("自訂")).tag(true) }
+            if draft[keyPath: key] != nil {
+                TextField("https://", text: Binding { draft[keyPath: key] ?? "" } set: { draft[keyPath: key] = $0.trimmingCharacters(in: .whitespacesAndNewlines) }, axis: .vertical).keyboardType(.URL).code().accessibilityLabel(L("網址"))
+            }
+            if let file {
+                LabeledContent(L("資料日期"), value: Date(timeIntervalSince1970: file.date).formatted(date: .numeric, time: .shortened))
+                LabeledContent(L("大小"), value: Int64(file.size).formatted(.byteCount(style: .file)))
+            } else if store.isOnline { LabeledContent(L("資料日期"), value: L("還沒有下載")) }
+            Button { Task { await update(kind) } } label: { HStack { Text(L("檢查更新")); Spacer(); if updating == kind { ProgressView() } } }
+                .disabled(updating != nil || !store.isOnline || draft != (session.settings.lists ?? .init()))
+        } header: { Text(title) } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if failed == kind { Text(L("沒有更新成功，原因在日誌裡。")).foregroundStyle(Style.bad) }
+                Text(hint)
+            }
+        }
+    }
+
+    private var valid: Bool { [draft.geoip, draft.geosite, draft.asn].compactMap { $0 }.allSatisfy { ["http", "https"].contains(URL(string: $0)?.scheme?.lowercased() ?? "") && URL(string: $0)?.host() != nil } }
+    private func read() async { if store.isOnline, let now = try? await store.api.lists() { files = now } }
+    private func save() async { busy = true; await session.edit { $0.lists = draft == .init() ? nil : draft }; busy = false }
+    /// The core downloads in the background, and the file gets a new date when that worked.
+    private func update(_ kind: ListFile.Kind) async {
+        (updating, failed) = (kind, nil)
+        defer { updating = nil }
+        let before = files.first { $0.kind == kind }?.date ?? 0
+        do { try await store.api.updateList(kind) } catch { store.problem = error.localizedDescription; return }
+        for _ in 0..<100 {
+            await read()
+            if (files.first { $0.kind == kind }?.date ?? 0) > before { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        }
+        failed = kind
     }
 }
 

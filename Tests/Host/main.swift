@@ -23,7 +23,7 @@ setvbuf(stdout, nil, _IONBF, 0)
 // A Mac lends the core its own trusted roots and a phone does not, so the tests do without them too.
 setenv("SSL_CERT_FILE", "/dev/null", 1)
 let words = CommandLine.arguments
-let host = CoreHost(home: URL(filePath: words[1]), port: Int(words[2])!, secret: words[3]) { print("system proxy \($0)") }
+let host = CoreHost(home: URL(filePath: words[1]), port: Int(words[2])!, secret: words[3]) { print("system proxy \($0) \($1)") }
 Task {
     do { try await host.start(fresh: words.count > 4, dns: [], tunnel: tunnel(), workers: UInt32(ProcessInfo.processInfo.environment["RAIL_WORKERS"] ?? "") ?? 0); print("ready") } catch { print("error: \(error.localizedDescription)"); exit(1) }
 }

@@ -34,6 +34,8 @@ final class Session {
     var tab = AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .home
     /// The group whose nodes are open.
     var picking = UserDefaults.standard.string(forKey: "group")
+    /// Where on the screen it was tapped, nil for the middle.
+    @ObservationIgnored var pickedFrom: CGRect?
     /// What is open inside the last tab.
     var morePath: [MorePage] = UserDefaults.standard.string(forKey: "page").flatMap { MorePage(rawValue: $0) }.map { [$0] } ?? []
     private(set) var automation = Automation()
@@ -188,6 +190,13 @@ final class Session {
             do { try await reload() } catch { keep(old); throw error }
             return true
         } catch { store.problem = error.localizedDescription; return false }
+    }
+
+    /// For switches that count at once.
+    func edit(_ action: (inout CoreSettings) -> Void) async {
+        var next = settings
+        action(&next)
+        if next != settings { _ = await setSettings(next) }
     }
 
     private func reload() async throws {

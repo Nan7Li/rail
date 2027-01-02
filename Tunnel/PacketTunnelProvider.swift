@@ -22,8 +22,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         try prepare(home)
         // The app sends the configuration right after it started the tunnel; the system's own switch uses the saved one.
         guard let tunnel = Self.descriptor() else { throw Failure(message: "no tunnel descriptor") }
-        let host = CoreHost(home: home, port: port, secret: secret) { [weak self] in try await self?.setTunnelNetworkSettings(Self.settings(routes, proxy: $0)) }
-        do { try await host.start(fresh: options?["app"] != nil, dns: dns, tunnel: tunnel) } catch {
+        let host = CoreHost(home: home, port: port, secret: secret) { [weak self] in try await self?.setTunnelNetworkSettings(Self.settings(routes, proxy: $0, around: $1)) }
+        do { try await host.start(fresh: options?["app"] != nil, dns: dns, tunnel: tunnel, answered: routes.answered, refuseV6: routes.refuseV6 == true) } catch {
             Logger().error("start: \(error.localizedDescription, privacy: .public)")
             throw Failure(message: error.localizedDescription)
         }
@@ -41,7 +41,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func sleep() async { await host?.sleep() }
 
-    private static func settings(_ routes: Routes, proxy: Int = 0) -> NEPacketTunnelNetworkSettings {
+    private static func settings(_ routes: Routes, proxy: Int = 0, around names: [String] = []) -> NEPacketTunnelNetworkSettings {
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
         // The same addresses as in CoreHost.
         settings.ipv4Settings = NEIPv4Settings(addresses: ["172.19.0.1"], subnetMasks: ["255.255.255.252"])
@@ -62,7 +62,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             (own.httpEnabled, own.httpsEnabled, own.httpServer, own.httpsServer) = (true, true, server, server)
             own.excludeSimpleHostnames = true
             // These stay with the tunnel, and the app itself is reached on the loopback.
-            own.exceptionList = ["localhost", "127.0.0.1", "*.local", "captive.apple.com"]
+            own.exceptionList = ["localhost", "127.0.0.1", "*.local", "captive.apple.com"] + names
             own.matchDomains = [""]
             settings.proxySettings = own
         }

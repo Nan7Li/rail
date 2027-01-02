@@ -1,25 +1,71 @@
 import SwiftUI
 
-/// The nodes of a group, over the whole app. Opening it only scales and fades the finished card:
-/// nothing behind it or inside it is laid out again on the way.
+/// The nodes of a group, over the whole app. The card grows out of what was tapped and shrinks back into it.
+/// It is laid out first, while nobody sees it, because that can take longer than the whole movement;
+/// after that it only moves, scales and fades.
 struct PickerLayer: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     @Environment(\.accessibilityReduceMotion) private var still
+    @State private var shown: String?
+    @State private var open = false
+    @State private var card = CGRect.zero
 
     var body: some View {
-        let group = session.picking.flatMap { store.snapshot.nodes[$0] }
+        let from = session.pickedFrom, moves = !open && !still
         ZStack {
-            if let group {
-                Color.black.opacity(0.35).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true).transition(.opacity)
+            if let group = shown.flatMap({ store.snapshot.nodes[$0] }) {
+                Color.black.opacity(open ? 0.35 : 0).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
                 NodePicker(group: group, close: close)
+                    // Not zero, so that it is really drawn before it moves.
+                    .opacity(open ? 1 : 0.01).animation(.easeOut(duration: still ? 0.15 : 0.2), value: open)
+                    .scaleEffect(moves ? from.map { card.width > 0 ? $0.width / card.width : 0.9 } ?? 0.9 : 1)
+                    .offset(x: moves ? from.map { $0.midX - card.midX } ?? 0 : 0, y: moves ? from.map { $0.midY - card.midY } ?? 0 : 0)
+                    // Outside of the movement, so this is where the card ends up.
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
                     .padding(.horizontal, Space.page).padding(.vertical, 24)
-                    .transition(still ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
             }
         }
-        .animation(still ? .linear(duration: 0.15) : .spring(duration: 0.28, bounce: 0.1), value: group?.name)
+        .allowsHitTesting(open)
+        .onChange(of: session.picking, initial: true) { _, name in
+            guard let name else {
+                withAnimation(still ? .linear(duration: 0.15) : .smooth(duration: 0.28)) { open = false } completion: {
+                    if session.picking == nil { shown = nil; session.pickedFrom = nil }
+                }
+                return
+            }
+            shown = name
+            Task {
+                // Comes back after the frame in which the card was laid out.
+                try? await Task.sleep(for: .milliseconds(20))
+                guard session.picking == name else { return }
+                withAnimation(still ? .linear(duration: 0.15) : .spring(duration: 0.38, bounce: 0.14)) { open = true }
+            }
+        }
     }
     private func close() { session.picking = nil }
+}
+
+/// A card that opens the nodes of a group from where it is.
+struct PickerButton<Content: View>: View {
+    /// Not a state, because it changes with every step of scrolling and nothing is drawn from it.
+    private final class Place { var frame: CGRect? }
+    @Environment(Session.self) private var session
+    @State private var place = Place()
+    let group: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Button { session.pickedFrom = place.frame; session.picking = group } label: { content }
+            .buttonStyle(PressStyle())
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { [place] in place.frame = $0 }
+    }
+}
+
+private struct PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.smooth(duration: 0.18), value: configuration.isPressed)
+    }
 }
 
 struct NodePicker: View {

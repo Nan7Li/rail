@@ -47,7 +47,10 @@ protocol Controlling: Sendable {
     func tailscaleLogout() async throws
     func tailscalePing(_ address: String) async throws -> TailscalePing
     /// Makes the core download the country, network and site lists again.
-    func updateLists() async throws
+    /// The lists for GEOIP, GEOSITE and IP-ASN that are on this phone.
+    func lists() async throws -> [ListFile]
+    /// Starts a download; the list has a new date when it is done.
+    func updateList(_ kind: ListFile.Kind) async throws
     /// Whether requests are kept for looking at. Reading them needs `Mitm.on`.
     func isCapturing() async throws -> Bool
     func setCapturing(_ on: Bool) async throws
@@ -68,6 +71,12 @@ protocol Controlling: Sendable {
     func setLogging(_ on: Bool) async throws
     /// The port that the system sends HTTP to, 0 for none.
     func httpProxy() async throws -> Int
+}
+
+struct ListFile: Codable, Equatable, Sendable {
+    /// Named like the core does.
+    enum Kind: String, Codable, CaseIterable, Sendable { case geoip = "MMDB", geosite = "GEOSITE", asn = "ASN" }
+    var kind: Kind, size: Int, date: Double
 }
 
 enum ConfigChange: Equatable, Sendable {
@@ -230,7 +239,8 @@ struct Controller: Controlling {
     func tailscaleLogin(byKey: Bool) async throws { try await link.call("mesh.login", ["network": "tailscale", "by": byKey ? "authKey" : "link"]) as Data }
     func tailscaleLogout() async throws { try await link.call("mesh.logout", ["network": "tailscale"]) as Data }
     func tailscalePing(_ address: String) async throws -> TailscalePing { try await link.call("mesh.ping", ["network": "tailscale", "addr": address, "timeoutMs": 5000]) }
-    func updateLists() async throws { try await run("/configs/geo", method: "POST", timeout: 180) }
+    func lists() async throws -> [ListFile] { try await link.call("rail.lists", timeout: 5) }
+    func updateList(_ kind: ListFile.Kind) async throws { try await link.call("rail.updateList", ["kind": kind.rawValue]) as Data }
     func isCapturing() async throws -> Bool {
         struct Reply: Decodable { var capturing: Bool }
         return try await link.call("rail.state", timeout: 5, as: Reply.self).capturing

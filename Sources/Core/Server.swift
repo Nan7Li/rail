@@ -40,6 +40,12 @@ struct CoreSettings: Codable, Equatable, Sendable {
         /// "name address" or "name other-name".
         var hosts: [String] = []
     }
+    /// Where the lists for GEOIP, GEOSITE and IP-ASN come from. Nil is the core's own address.
+    struct Lists: Codable, Equatable, Sendable {
+        var geoip: String?, geosite: String?, asn: String?
+        /// Days between automatic updates, 0 for none.
+        var days = 0
+    }
     var mode = RunMode.rule
     /// Nil follows the subscription.
     var ipv6: Bool?
@@ -57,7 +63,10 @@ struct CoreSettings: Codable, Equatable, Sendable {
     var extra: Extra?
     /// Apps that know HTTP proxies get one beside the tunnel.
     var httpProxy: Bool?
+    /// Names and addresses that the system does not send to the HTTP proxy.
+    var proxyExceptions: [String]?
     var dropSTUN: Bool?
+    var lists: Lists?
     /// Nil goes on with the next rule, like other Clash cores.
     var udpFallback: UDPFallback?
     /// What the TLS of every node looks like: a name of the core, or "none". Nil leaves it to each node.
@@ -80,6 +89,12 @@ struct CoreSettings: Codable, Equatable, Sendable {
         // For the extension, which takes it out again. Null removes what a subscription wrote there.
         var rail: [String: Any] = [:]
         if httpProxy == true { rail["httpProxy"] = localPort }
+        if httpProxy == true, let proxyExceptions, !proxyExceptions.isEmpty { rail["exceptions"] = proxyExceptions }
+        if let lists {
+            var own: [String: Any] = ["hours": lists.days * 24]
+            for (key, url) in [("mmdb", lists.geoip), ("geosite", lists.geosite), ("asn", lists.asn)] { own[key] = url }
+            rail["lists"] = own
+        }
         if dropSTUN == true { rail["dropSTUN"] = true }
         if let udpFallback { rail["udpFallback"] = udpFallback.rawValue }
         value["rail"] = rail.isEmpty ? NSNull() : rail

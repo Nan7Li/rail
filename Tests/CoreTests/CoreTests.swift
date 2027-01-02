@@ -110,6 +110,13 @@ final class ProfileTests: XCTestCase {
         (own.httpProxy, own.dropSTUN, own.udpFallback) = (true, true, .reject)
         let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(own.keep.utf8)) as? [String: Any]), rail = try XCTUnwrap(kept["rail"] as? [String: Any])
         XCTAssertEqual(kept["mixed-port"] as? Int, 7999); XCTAssertEqual(kept["allow-lan"] as? Bool, false)
+        own.lists = .init(geosite: "https://a.test/b.dat", days: 7)
+        let lists = try XCTUnwrap(((JSONSerialization.jsonObject(with: Data(own.keep.utf8)) as? [String: Any])?["rail"] as? [String: Any])?["lists"] as? [String: Any])
+        XCTAssertEqual(lists["hours"] as? Int, 168); XCTAssertEqual(lists["geosite"] as? String, "https://a.test/b.dat"); XCTAssertNil(lists["mmdb"])
+        // Settings from before these keys existed still open.
+        let old = try JSONDecoder().decode(Routes.self, from: Data(#"{"system":false,"local":false,"push":false,"cellular":false,"split":false,"hideIcon":false,"bypass":[]}"#.utf8))
+        XCTAssertEqual(old, Routes()); XCTAssertEqual(old.answered, [])
+        XCTAssertEqual(Routes(hijack: []).answered, ["0.0.0.0"]); XCTAssertEqual(Routes(hijack: ["8.8.8.8", "x", "1.0.0.0/8"]).answered, ["8.8.8.8"])
         XCTAssertEqual(rail["httpProxy"] as? Int, 7999); XCTAssertEqual(rail["dropSTUN"] as? Bool, true); XCTAssertEqual(rail["udpFallback"] as? String, "reject")
         // A backup brings everything back, also on a phone that has other profiles.
         try again.setSets([RuleSet(id: "x", name: "X", payload: "a.test", target: "Main")])
