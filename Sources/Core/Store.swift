@@ -25,6 +25,8 @@ final class Store {
     private(set) var memory: Int?
     private(set) var connections: [Connection] = []
     private(set) var closed: [Connection] = []
+    /// The groups and nodes that bytes went through just now.
+    private(set) var moving: Set<String> = []
     var connectionsPaused = false { didSet { if !connectionsPaused { connections = latest } } }
     private var latest: [Connection] = []
     /// Every list of the connections costs the core memory and time, so it comes often only while it is looked at.
@@ -97,7 +99,7 @@ final class Store {
         stop()
         status = .stopped
         (history, peak, total, memory) = ([], Traffic(up: 0, down: 0), nil, nil)
-        (latest, connections) = ([], [])
+        (latest, connections, moving) = ([], [], [])
     }
 
     private func load() async throws {
@@ -171,6 +173,8 @@ final class Store {
         let gone = latest.filter { !alive.contains($0.id) }.map { var old = $0; old.upRate = 0; old.downRate = 0; return old }
         if !gone.isEmpty { closed = Array((gone + closed).prefix(300)) }
         latest = now
+        let moving = Set(now.filter { $0.upRate + $0.downRate > 0 }.flatMap(\.chains))
+        if moving != self.moving { self.moving = moving }
         if !connectionsPaused { connections = now }
     }
 
@@ -313,7 +317,7 @@ final class Store {
                 }
             } catch is CancellationError {} catch { if !Task.isCancelled { problem = error.localizedDescription } }
             // A test started after this one was stopped owns the state now.
-            if !Task.isCancelled { finishTesting() }
+            if !Task.isCancelled { finishTesting(); if let new = try? await api.proxies() { snapshot = new } } // with the results in the history
         }
     }
 

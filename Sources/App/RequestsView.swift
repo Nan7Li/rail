@@ -75,7 +75,7 @@ private struct RequestRow: View {
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 3) {
                 Text("↓ " + bytes(item.download).text).foregroundStyle(Style.good)
-                Text("↑ " + bytes(item.upload).text).foregroundStyle(Style.line(2))
+                Text("↑ " + bytes(item.upload).text).foregroundStyle(Style.info)
             }
             .font(.caption2.monospacedDigit()).fixedSize()
         }
@@ -216,7 +216,7 @@ struct LogsView: View {
             ForEach(lines) { line in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Tag(text: line.level.rawValue.uppercased(), color: line.level == .error ? Style.bad : line.level == .warning ? Style.slow : line.level == .info ? Style.line(2) : Style.quiet)
+                        Tag(text: line.level.rawValue.uppercased(), color: line.level == .error ? Style.bad : line.level == .warning ? Style.slow : line.level == .info ? Style.info : Style.quiet)
                         Text(line.time, format: .dateTime.hour().minute().second()).font(.caption2.monospacedDigit()).foregroundStyle(Style.quiet)
                     }
                     Text(line.text).font(.caption.monospaced()).foregroundStyle(Style.text).textSelection(.enabled)

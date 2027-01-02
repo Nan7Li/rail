@@ -3,7 +3,8 @@ import Foundation
 /// Made-up data, so the app can be tried without a core.
 actor Demo: Controlling {
     private var current = CoreConfig(mode: "rule", port: 0, socksPort: 0, mixedPort: 7897, allowLan: true, ipv6: false, logLevel: "info", tun: .init(enable: true))
-    private var selected = ["默認代理": "香港 01", "流媒體": "日本 01", "AI 服務": "美國 01", "自動選擇": "香港 02", "香港": "香港 02", "日本": "日本 01", "美國": "美國 01", "新加坡": "新加坡 01", "廣告攔截": "REJECT", "GLOBAL": "默認代理"]
+    // Launch arguments show a dead node, or a test that does not end.
+    private var selected = ["默認代理": UserDefaults.standard.string(forKey: "node") ?? "香港 01", "流媒體": "日本 01", "AI 服務": "美國 01", "自動選擇": "香港 02", "香港": "香港 02", "日本": "日本 01", "美國": "美國 01", "新加坡": "新加坡 01", "廣告攔截": "REJECT", "GLOBAL": "默認代理"]
     private var closedIDs: Set<String> = []
     private static let nodes: [(String, String, Int?)] = [
         ("香港 01", "Hysteria2", 42), ("香港 02", "Vless", 38), ("香港 03", "Trojan", 65), ("日本 01", "Hysteria2", 58), ("日本 02", "Vless", 91),
@@ -51,7 +52,7 @@ actor Demo: Controlling {
 
     func select(_ node: String, in group: String) { selected[group] = node }
     func delay(of node: String, provider: String?, url: String, timeout: Int) async throws -> Delay {
-        try await Task.sleep(for: .milliseconds(.random(in: 200...900)))
+        try await Task.sleep(for: UserDefaults.standard.bool(forKey: "slow") ? .seconds(30) : .milliseconds(.random(in: 200...900)))
         if url != DelayTest.proxyURL, url != DelayTest.directURL { return .measured(.random(in: 60...420)) }
         guard let base = Self.nodes.first(where: { $0.0 == node })?.2 else { return node == "DIRECT" ? .measured(9) : .measured(133) }
         return Delay(milliseconds: base == 0 ? 0 : max(1, base + .random(in: -8...12)))
@@ -87,6 +88,7 @@ actor Demo: Controlling {
         return Fetched(status: 200, ms: 90, body: home ? "203.0.113.24" : "198.51.100.7")
     }
     private var events = [AutomationStatus.Event(id: "1", time: 1_767_200_000, group: "默認代理", previous: "英國 01", selected: "香港 02", failures: 2, reverted: false)]
+    func usage() -> Usage { Usage(today: .init(up: 86_000_000, down: 1_240_000_000, direct: 420_000_000), month: .init(up: 912_000_000, down: 9_870_000_000, direct: 3_100_000_000), all: .init(up: 912_000_000, down: 9_870_000_000, direct: 3_100_000_000), since: Int(Date.now.timeIntervalSince1970) - 86_400 * 6) }
     func automation() -> AutomationStatus { AutomationStatus(events: events, failures: 0, network: "wifi", sceneProblem: "") }
     func setAutomation(_ automation: Automation) {}
     func revert(_ event: String) { for index in events.indices where events[index].id == event { events[index].reverted = true } }

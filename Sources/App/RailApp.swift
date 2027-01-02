@@ -48,7 +48,7 @@ final class Session {
         if let data = UserDefaults.standard.data(forKey: "automation"), let old = try? JSONDecoder().decode(Automation.self, from: data) { automation = old }
         setTestURL()
         vpn.changed = { [weak self] in self?.follow() }
-        if demo { setDemo(true); let library = library; Task { try? await Demo.fill(library) } }
+        if demo { setDemo(true); showTest(); let library = library; Task { try? await Demo.fill(library) } }
     }
 
     var isOn: Bool { isDemo || vpn.isOn }
@@ -85,6 +85,9 @@ final class Session {
         else if let url = UserDefaults.standard.string(forKey: "testURL"), !url.isEmpty { store.tests.proxy = url }
         store.closesOnSwitch = settings.extra?.closeOnSwitch ?? false
     }
+
+    /// Only for pictures: a test that is still running.
+    func showTest() { if isDemo, UserDefaults.standard.bool(forKey: "slow") { Task { try? await Task.sleep(for: .seconds(1)); store.test(store.allTestable) } } }
 
     func setTests(_ tests: DelayTest) {
         store.tests = tests

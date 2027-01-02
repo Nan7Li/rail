@@ -11,6 +11,9 @@ struct OverviewView: View {
     @State private var adding = UserDefaults.standard.bool(forKey: "gallery")
     @State private var dragged: UUID?
     @State private var picking: Picking?
+    @State private var watching: HomeWidget?
+    @State private var resetting = false
+    @State private var shown = true
     private struct Picking: Identifiable { let id: String }
 
     var body: some View {
@@ -22,23 +25,32 @@ struct OverviewView: View {
                         .font(.subheadline.weight(.medium)).foregroundStyle(Style.text).buttonStyle(.plain)
                         .padding(.horizontal, 20).frame(height: 40).glass()
                 }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                .padding(.horizontal, Space.page).padding(.top, 8).padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
                 .background { Color.clear.contentShape(.rect).onLongPressGesture { edit(true) } }
             }
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "end") ? .bottom : .top)
+            .environment(\.isShown, shown)
+            .onAppear { shown = true }
+            .onDisappear { shown = false }
             .controlBar(hidden: editing)
             .background(Style.page.ignoresSafeArea())
             .navigationTitle("Rail")
             .toolbar {
                 if editing {
                     ToolbarItem(placement: .topBarLeading) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("加入小組件")) }
+                    ToolbarItem(placement: .topBarLeading) { Button { resetting = true } label: { Image(systemName: "arrow.counterclockwise") }.accessibilityLabel(L("恢復預設佈局")) }
                     ToolbarItem(placement: .topBarTrailing) { Button(L("完成")) { edit(false) } }
                 }
             }
             .sheet(isPresented: $adding) { WidgetGallery { new in withAnimation(.snappy) { widgets.insert(new, at: 0) } } }
+            .confirmationDialog(L("恢復預設佈局？"), isPresented: $resetting, titleVisibility: .visible) {
+                Button(L("恢復預設佈局"), role: .destructive) { withAnimation(.snappy) { widgets = HomeWidget.standard } }
+            } message: { Text(L("你加入和移動過的小組件會換回原來的樣子。")) }
+            .sheet(item: $watching) { widget in WatchChoice(chosen: widget.nodes ?? []) { nodes in change(widget.id) { $0.nodes = nodes } } }
             .sheet(item: $picking) { item in
                 if let group = store.snapshot.nodes[item.id] {
-                    NodePicker(group: group, color: Style.fill) { picking = nil }.padding(.top, 8).presentationDetents([.medium, .large]).presentationBackground(Style.card)
+                    NodePicker(group: group) { picking = nil }.padding(.top, 8).presentationDetents([.medium, .large]).presentationBackground(Style.card)
                 }
             }
             .sensoryFeedback(.impact, trigger: editing)
@@ -79,7 +91,7 @@ struct OverviewView: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if editing, widget.kind.sizes.count > 1 || widget.kind == .group {
+                if editing, widget.kind.sizes.count > 1 {
                     Menu { options(widget) } label: { badge("slider.horizontal.3") }.buttonStyle(.plain).padding(4).accessibilityLabel(L("小組件選項")).transition(.scale)
                 }
             }
@@ -100,6 +112,7 @@ struct OverviewView: View {
                 ForEach(widget.kind.sizes, id: \.self) { Text($0.title).tag($0) }
             }
         }
+        if widget.kind == .nodes { Button(L("選擇節點"), systemImage: "checklist") { watching = widget } }
         if widget.kind == .group {
             Picker(L("代理組"), selection: Binding { widget.group } set: { group in change(widget.id) { $0.group = group } }) {
                 Text(L("默認")).tag(String?.none)
@@ -136,7 +149,7 @@ private struct Jiggle: ViewModifier {
 /// Two squares to a row, like the widgets of the system.
 struct WidgetGrid: Layout {
     struct SizeKey: LayoutValueKey { static let defaultValue = HomeWidget.Size.small }
-    private let gap: CGFloat = 14
+    private let gap = Space.gap
     private func unit(_ width: CGFloat) -> CGFloat { max(0, (width - gap) / 2) }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width, rows = CGFloat(HomeWidget.places(subviews.map { $0[SizeKey.self] }).rows)
@@ -159,14 +172,41 @@ extension HomeWidget.Kind {
     var title: String {
         switch self {
         case .power: L("連接"); case .route: L("目前路線"); case .speed: L("網速"); case .mode: L("模式"); case .group: L("代理組"); case .delay: L("節點延遲")
-        case .requests: L("請求"); case .tailscale: "Tailscale"; case .profile: L("配置"); case .memory: L("內核記憶體"); case .tools: L("常用工具")
+        case .requests: L("請求"); case .tailscale: "Tailscale"; case .profile: L("配置"); case .core: L("內核狀態"); case .exit: L("出口資訊"); case .usage: L("流量統計"); case .dns: L("DNS 監控"); case .nodes: L("節點監控"); case .tools: L("常用工具")
         }
     }
     var hint: String {
         switch self {
-        case .power: L("連接或斷開 VPN。"); case .route: L("流量經過哪個代理組和節點。"); case .speed: L("即時的下載和上傳速度。"); case .mode: L("切換規則、全局和直連。")
-        case .group: L("查看和切換一個代理組的節點，可以加入多個。"); case .delay: L("目前節點的延遲，點一下重新測速。"); case .requests: L("最近的連線。")
-        case .tailscale: L("在線的裝置。"); case .profile: L("正在使用的配置和剩餘流量。"); case .memory: L("內核用了多少記憶體。"); case .tools: L("直接打開抓包、診斷、測試和日誌。")
+        case .power: L("連接或斷開 VPN，切換規則、全局和直連。"); case .route: L("流量經過哪些代理組和節點。有流量時，列車才會開動。"); case .speed: L("即時的下載和上傳速度。"); case .mode: L("切換規則、全局和直連。")
+        case .group: L("查看和切換一個代理組的節點，可以加入多個。"); case .delay: L("目前節點的延遲，點一下重新測速。"); case .requests: L("目前的連線，以及代理、直連和攔截各佔多少。")
+        case .tailscale: L("在線的裝置。"); case .profile: L("正在使用的配置和剩餘流量。"); case .core: L("內核的記憶體、運行時間和狀態。"); case .exit: L("目前出口的 IP、地區和營運商。會向 ipify.org 和 ipinfo.io 查詢。"); case .usage: L("今日、本月和累計用了多少流量。")
+        case .dns: L("DNS 查詢、緩存命中和響應時間，只計算首頁打開時的查詢。"); case .nodes: L("你選擇的幾個節點的延遲和狀態。"); case .tools: L("直接打開抓包、診斷、測試和日誌。")
+        }
+    }
+}
+
+/// Which nodes a widget watches.
+private struct WatchChoice: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State var chosen: [String]
+    let done: ([String]) -> Void
+    @State private var search = ""
+
+    var body: some View {
+        NavigationStack {
+            List(store.allTestable.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { name in
+                let on = chosen.contains(name)
+                Button { if on { chosen.removeAll { $0 == name } } else if chosen.count < NodesWidget.most { chosen.append(name) } } label: {
+                    HStack { Text(name).foregroundStyle(Style.text).lineLimit(1); Spacer(); if on { Image(systemName: "checkmark").foregroundStyle(Style.accent) } }
+                }
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            .surface()
+            .overlay { if store.allTestable.isEmpty { Text(L("連接後才能選擇節點。")).foregroundStyle(Style.quiet) } }
+            .navigationTitle(L("選擇節點 \(chosen.count)/\(NodesWidget.most)")).navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, prompt: L("搜尋節點"))
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("完成")) { done(chosen); dismiss() } } }
         }
     }
 }
@@ -208,9 +248,9 @@ private struct SizeChoice: View {
             TabView(selection: $size) {
                 ForEach(kind.sizes, id: \.self) { size in
                     GeometryReader { box in
-                        let unit = (box.size.width - 14) / 2
+                        let unit = (box.size.width - Space.gap) / 2
                         WidgetView(widget: .init(kind: kind, size: size)) { _ in }.allowsHitTesting(false)
-                            .frame(width: size == .small ? unit : box.size.width, height: size == .large ? unit * 2 + 14 : unit)
+                            .frame(width: size == .small ? unit : box.size.width, height: size == .large ? unit * 2 + Space.gap : unit)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .padding(.horizontal, 24).tag(size)

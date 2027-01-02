@@ -2,30 +2,38 @@ import SwiftUI
 
 /// One widget. Each kind is a view of its own, so that new data only draws the widgets that show it.
 struct WidgetView: View {
-    static let corner: CGFloat = 24
+    static let corner = Radius.widget
+    @Environment(Session.self) private var session
     let widget: HomeWidget
     /// Opens the nodes of a group.
     let pick: (String) -> Void
 
     var body: some View {
-        Group {
-            switch widget.kind {
-            case .power: PowerWidget(size: widget.size)
-            case .route: RouteWidget()
-            case .speed: SpeedWidget(size: widget.size)
-            case .mode: ModeWidget(size: widget.size)
-            case .group: GroupWidget(name: widget.group, size: widget.size, pick: pick)
-            case .delay: DelayWidget()
-            case .requests: RequestsWidget(size: widget.size)
-            case .tailscale: TailscaleWidget(size: widget.size)
-            case .profile: ProfileWidget(size: widget.size)
-            case .memory: MemoryWidget()
-            case .tools: ToolsWidget()
-            }
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background { if widget.kind == .power { LinearGradient(colors: [Style.fill.opacity(0.18), Style.fill.opacity(0.02)], startPoint: .topTrailing, endPoint: .bottomLeading).opacity(session.isOn ? 1 : 0) } }
+            .clipShape(.rect(cornerRadius: Self.corner, style: .continuous))
+            .card(Self.corner)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch widget.kind {
+        case .power: PowerWidget(size: widget.size).padding(Space.page)
+        case .route: RouteWidget().padding(Space.page)
+        case .speed: SpeedWidget(size: widget.size)
+        case .mode: ModeWidget(size: widget.size).padding(Space.page)
+        case .group: GroupWidget(name: widget.group, size: widget.size, pick: pick).padding(Space.page)
+        case .delay: DelayWidget(size: widget.size).padding(Space.page)
+        case .requests: RequestsWidget(size: widget.size).padding(Space.page)
+        case .core: CoreWidget(size: widget.size).padding(Space.page)
+        case .exit: ExitWidget(size: widget.size).padding(Space.page)
+        case .usage: UsageWidget(size: widget.size).padding(Space.page)
+        case .dns: DNSWidget(size: widget.size).padding(Space.page)
+        case .nodes: NodesWidget(names: widget.nodes, size: widget.size).padding(Space.page)
+        case .tailscale: TailscaleWidget(size: widget.size).padding(Space.page)
+        case .profile: ProfileWidget(size: widget.size).padding(Space.page)
+        case .tools: ToolsWidget().padding(Space.page)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(16).background(Style.card, in: .rect(cornerRadius: Self.corner, style: .continuous))
-        .clipShape(.rect(cornerRadius: Self.corner, style: .continuous))
     }
 }
 
@@ -35,27 +43,67 @@ private extension Store {
         let groups = snapshot.visibleGroups(mode: config?.runMode), last = rules.last { $0.type == "Match" }?.proxy
         return groups.first { $0.name == last } ?? groups.first
     }
+    var mainNode: String? { mainGroup.flatMap { snapshot.route(from: $0.name).last } }
 }
 
-private struct Head: View {
-    let symbol: String
-    let title: String
-    var color = Style.accent
-    var body: some View {
-        HStack(spacing: 6) { Image(systemName: symbol).foregroundStyle(color); Text(title).foregroundStyle(Style.quiet).lineLimit(1) }.font(.footnote.weight(.semibold))
-    }
+// MARK: Parts
+
+private struct Title: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Style.quiet).lineLimit(1) }
 }
 
 private struct Number: View {
     let value: String
     var unit = ""
+    var font = Font.title
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(value).font(.title.weight(.semibold).monospacedDigit()).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.6)
-            Text(unit).font(.footnote).foregroundStyle(Style.quiet)
+            Text(value).font(font.weight(.semibold).monospacedDigit()).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
+            if !unit.isEmpty { Text(unit).font(.footnote).foregroundStyle(Style.quiet) }
         }
     }
 }
+
+/// Three quarters of a ring that fills with its value.
+private struct Gauge: View {
+    let share: Double
+    let color: Color
+    var width: CGFloat = 8
+    var body: some View {
+        ZStack {
+            Circle().trim(from: 0, to: 0.75).stroke(Color(.tertiarySystemFill), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            Circle().trim(from: 0, to: 0.75 * min(1, max(0.001, share))).stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round)).opacity(share > 0 ? 1 : 0)
+        }
+        .rotationEffect(.degrees(135)).padding(width / 2).animation(.smooth(duration: 0.5), value: share).accessibilityHidden(true)
+    }
+}
+
+/// One bar made of several parts.
+private struct ShareBar: View {
+    let parts: [(count: Int, color: Color)]
+    var body: some View {
+        let sum = max(1, parts.reduce(0) { $0 + $1.count }), shown = parts.filter { $0.count > 0 }
+        GeometryReader { box in
+            HStack(spacing: 2) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, part in
+                    Capsule().fill(part.color).frame(width: max(4, (box.size.width - CGFloat(shown.count - 1) * 2) * CGFloat(part.count) / CGFloat(sum)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).clipShape(.capsule)
+        }
+        .frame(height: 8).background(Color(.tertiarySystemFill), in: .capsule).accessibilityHidden(true)
+    }
+}
+
+private struct Key: View {
+    let color: Color
+    let text: String
+    var body: some View { HStack(spacing: 5) { Circle().fill(color).frame(width: 7, height: 7); Text(text).lineLimit(1) }.font(.caption).foregroundStyle(Style.quiet) }
+}
+
+// MARK: Connection
 
 private struct PowerWidget: View {
     @Environment(Session.self) private var session
@@ -64,26 +112,31 @@ private struct PowerWidget: View {
     let size: HomeWidget.Size
 
     var body: some View {
-        let layout = size == .small ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-            if size == .small { button; Spacer(minLength: 0) }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(size == .small ? .headline : .title2.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1)
-                Text(subtitle).font(size == .small ? .caption : .subheadline).foregroundStyle(Style.quiet).lineLimit(size == .small ? 1 : 3)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                if size != .small { words }
+                if size != .small { Spacer(minLength: Space.gap) }
+                button
             }
-            if size != .small { Spacer(minLength: 0); button }
+            Spacer(minLength: 8)
+            if size == .small { words } else { ModeBar() }
         }
-        .frame(maxHeight: .infinity)
         .sensoryFeedback(.impact, trigger: session.isOn)
+        .animation(.smooth(duration: 0.3), value: session.isOn)
     }
 
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(size == .small ? .headline : .title2.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1).contentTransition(.opacity)
+            Text(subtitle).font(size == .small ? .footnote : .subheadline).foregroundStyle(Style.quiet).lineLimit(size == .small ? 1 : 2)
+        }
+    }
     private var button: some View {
-        let side: CGFloat = size == .small ? 58 : 76
+        let side: CGFloat = size == .small ? 52 : 64
         return Button { Task { await session.toggle() } } label: {
-            Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(size == .small ? .title2.weight(.semibold) : .title.weight(.semibold)) } }
-                .foregroundStyle(session.isOn ? Style.card : Style.accent).frame(width: side, height: side)
-                .background(session.isOn ? Style.fill : Style.tile, in: .circle)
-                .animation(.smooth(duration: 0.3), value: session.isOn)
+            Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(.title2.weight(.medium)) } }
+                .foregroundStyle(session.isOn ? Color.white : Style.quiet).frame(width: side, height: side)
+                .background(session.isOn ? Style.accentDeep : Color(.tertiarySystemFill), in: .circle)
         }
         .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : L("連接"))
     }
@@ -95,7 +148,39 @@ private struct PowerWidget: View {
     }
     private var subtitle: String {
         if case .offline(let reason) = store.status { return reason }
-        return session.isDemo ? L("畫面上的資料不是真的") : library.selected?.name ?? L("先到「配置」加入訂閱")
+        if store.isOnline, let node = store.mainNode, size != .small { return [library.selected?.name, node].compactMap { $0 }.joined(separator: " · ") }
+        return library.selected?.name ?? L("先到「配置」加入訂閱")
+    }
+}
+
+private struct ModeBar: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+    var body: some View {
+        SegmentBar(items: [RunMode.rule, .global, .direct].map { (value: $0, title: $0.title) }, chosen: store.config?.runMode ?? session.settings.mode) { mode in Task { await session.set(.mode(mode)) } }
+            .disabled(session.isWorking).accessibilityLabel(L("模式"))
+    }
+}
+
+private struct ModeWidget: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+    let size: HomeWidget.Size
+    private static let modes: [(RunMode, String)] = [(.rule, "arrow.triangle.branch"), (.global, "globe"), (.direct, "arrow.right")]
+    var body: some View {
+        let now = store.config?.runMode ?? session.settings.mode
+        let layout = size == .small ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: Space.tile))
+        layout {
+            ForEach(Self.modes, id: \.0) { mode, symbol in
+                let on = now == mode
+                Button { Task { await session.set(.mode(mode)) } } label: {
+                    Label(mode.title, systemImage: symbol).font(.subheadline.weight(on ? .semibold : .regular)).lineLimit(1).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .foregroundStyle(on ? Style.accent : Style.text).background(on ? Style.fill.opacity(0.14) : Style.tile, in: .rect(cornerRadius: Radius.tile, style: .continuous))
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: now)
     }
 }
 
@@ -105,56 +190,76 @@ private struct RouteWidget: View {
     var body: some View {
         Button { session.tab = .proxies } label: {
             VStack(alignment: .leading, spacing: 0) {
-                Head(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L("目前路線"))
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L("目前路線")).font(.headline).foregroundStyle(Style.text)
+                    Spacer()
+                    if let node = store.mainNode, store.isOnline { DelayLabel(delay: store.delay(of: node), busy: store.testing.contains(node)) }
+                }
                 Spacer(minLength: 8)
-                RouteLine(stops: ["iPhone"] + (store.mainGroup.map { store.snapshot.route(from: $0.name) } ?? []) + [L("網站")], color: Style.fill)
-                Spacer(minLength: 8)
+                GroupRoute(group: store.isOnline ? store.mainGroup?.name : nil)
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(.rect)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
 }
 
+// MARK: Traffic
+
 private struct SpeedWidget: View {
     @Environment(Store.self) private var store
+    @Environment(\.isShown) private var shown
     let size: HomeWidget.Size
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if size == .small {
-                value(L("下載"), store.traffic?.down, Style.good)
-                value(L("上傳"), store.traffic?.up, Style.line(2))
-            } else {
-                HStack { value(L("下載"), store.traffic?.down, Style.good); value(L("上傳"), store.traffic?.up, Style.line(2)) }
+        // Nothing is read, and so nothing drawn, while another page is in front.
+        let now = shown ? store.traffic : nil
+        VStack(alignment: .leading, spacing: 0) {
+            let layout = size == .small ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
+                value(L("下載"), "arrow.down", now?.down, Style.fill)
+                value(L("上傳"), "arrow.up", now?.up, Style.info)
             }
-            curves
-            if size == .large, let total = store.total {
-                HStack {
-                    Text(L("本次下載 \(bytes(total.down).text)")); Spacer(); Text(L("本次上傳 \(bytes(total.up).text)"))
+            .padding([.horizontal, .top], Space.page)
+            if store.isOnline {
+                if shown { SpeedCurves(both: size != .small).padding(.top, 8) } else { Spacer() }
+                if size == .large, let total = store.total {
+                    HStack { Text(L("本次下載 \(bytes(total.down).text)")); Spacer(); Text(L("本次上傳 \(bytes(total.up).text)")) }
+                        .font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).padding(.horizontal, Space.page).padding(.vertical, Space.gap)
                 }
-                .font(.caption.monospacedDigit()).foregroundStyle(Style.quiet)
+            } else {
+                // The empty line of a chart, with a word on why it is empty.
+                Spacer(minLength: 0)
+                Rectangle().fill(.clear).frame(height: 1).overlay { Line().stroke(Style.faint, style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }
+                Text(L("連接後顯示流量曲線")).font(.caption).foregroundStyle(Style.quiet).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, Space.page).padding(.vertical, Space.gap)
             }
         }
     }
-    private var curves: some View {
-        let top = max(store.peak.down, store.peak.up, 1024)
-        return ZStack {
-            Curve(values: store.history.map(\.down), tick: store.tick, top: top, color: Style.good, filled: true)
-            if size != .small { Curve(values: store.history.map(\.up), tick: store.tick, top: top, color: Style.line(2), filled: false) }
-        }
-        .frame(maxHeight: .infinity).accessibilityHidden(true)
-    }
-    private func value(_ title: String, _ count: Int?, _ color: Color) -> some View {
+    private func value(_ title: String, _ symbol: String, _ count: Int?, _ color: Color) -> some View {
         let text = rate(count ?? 0)
-        return VStack(alignment: .leading, spacing: 0) {
-            if size != .small { HStack(spacing: 5) { Circle().fill(color).frame(width: 7, height: 7); Text(title).font(.caption).foregroundStyle(Style.quiet) } }
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                if size == .small { Image(systemName: title == L("下載") ? "arrow.down" : "arrow.up").font(.caption.weight(.bold)).foregroundStyle(color) }
-                Text(text.number).font((size == .small ? Font.title3 : .title2).weight(.semibold).monospacedDigit()).foregroundStyle(Style.text)
-                Text(text.unit).font(.caption).foregroundStyle(Style.quiet)
+        return VStack(alignment: .leading, spacing: 1) {
+            if size != .small { Label(title, systemImage: symbol).font(.caption.weight(.medium)).labelStyle(Tight()).foregroundStyle(color) }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if size == .small { Image(systemName: symbol).font(.caption.weight(.semibold)).foregroundStyle(color) }
+                Number(value: count == nil ? "—" : text.number, unit: count == nil ? "" : text.unit, font: size == .small ? .title3 : .title)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .ignore).accessibilityLabel("\(title) \(text.text)")
+    }
+    private struct Tight: LabelStyle { func makeBody(configuration: Configuration) -> some View { HStack(spacing: 4) { configuration.icon; configuration.title } } }
+    private struct Line: Shape { func path(in box: CGRect) -> Path { Path { $0.move(to: CGPoint(x: 0, y: box.midY)); $0.addLine(to: CGPoint(x: box.maxX, y: box.midY)) } } }
+}
+
+private struct SpeedCurves: View {
+    @Environment(Store.self) private var store
+    let both: Bool
+    var body: some View {
+        let top = max(store.history.map { max($0.down, $0.up) }.max() ?? 0, 1024)
+        ZStack {
+            Curve(values: store.history.map(\.down), tick: store.tick, top: top, color: Style.fill, filled: true)
+            if both { Curve(values: store.history.map(\.up), tick: store.tick, top: top, color: Style.info, filled: false) }
+        }
+        .frame(maxHeight: .infinity).accessibilityHidden(true)
     }
 }
 
@@ -171,14 +276,19 @@ private struct Curve: View {
             let step = box.size.width / CGFloat(Store.samples - 2)
             Canvas { context, size in
                 guard values.count > 1 else { return }
-                let points = values.enumerated().map { CGPoint(x: size.width - CGFloat(values.count - 1 - $0.offset) * step, y: 2 + (size.height - 4) * (1 - CGFloat($0.element) / (CGFloat(top) * 1.1))) }
-                var line = Path(); line.addLines(points)
+                let heights = values.map { 3 + (size.height - 5) * (1 - Double($0) / (Double(top) * 1.08)) }, bends = slopes(heights)
+                func x(_ index: Int) -> CGFloat { size.width - CGFloat(values.count - 1 - index) * step }
+                var line = Path()
+                line.move(to: CGPoint(x: x(0), y: heights[0]))
+                for index in 1..<values.count {
+                    line.addCurve(to: CGPoint(x: x(index), y: heights[index]), control1: CGPoint(x: x(index - 1) + step / 3, y: heights[index - 1] + bends[index - 1] / 3), control2: CGPoint(x: x(index) - step / 3, y: heights[index] - bends[index] / 3))
+                }
                 if filled {
                     var area = line
-                    area.addLine(to: CGPoint(x: points[points.count - 1].x, y: size.height)); area.addLine(to: CGPoint(x: points[0].x, y: size.height)); area.closeSubpath()
-                    context.fill(area, with: .color(color.opacity(0.14)))
+                    area.addLine(to: CGPoint(x: x(values.count - 1), y: size.height)); area.addLine(to: CGPoint(x: x(0), y: size.height)); area.closeSubpath()
+                    context.fill(area, with: .linearGradient(Gradient(colors: [color.opacity(0.28), color.opacity(0.02)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
                 }
-                context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: filled ? 2 : 1.5, lineCap: .round, lineJoin: .round))
             }
             .frame(width: box.size.width + step)
             .keyframeAnimator(initialValue: 1.0, trigger: still ? 0 : tick) { view, part in view.offset(x: -step * part) } keyframes: { _ in
@@ -189,30 +299,276 @@ private struct Curve: View {
     }
 }
 
-private struct ModeWidget: View {
+private struct UsageWidget: View {
+    @Environment(Store.self) private var store
+    @Environment(\.isShown) private var shown
+    /// The last answer stays readable while the VPN is off.
+    @AppStorage("usage") private var saved = Data()
+    @State private var usage: Usage?
+    let size: HomeWidget.Size
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let usage {
+                let today = bytes(usage.today.total)
+                if size == .small {
+                    Title(L("今日流量")); Spacer(minLength: 4)
+                    Number(value: today.number, unit: today.unit)
+                    Text(L("本月 \(bytes(usage.month.total).text)")).font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1)
+                    split(usage.today).padding(.top, 10)
+                } else {
+                    HStack(alignment: .top) { column(L("今日"), usage.today, .title); column(L("本月"), usage.month, .title3); column(L("累計"), usage.all, .title3) }
+                    Spacer(minLength: 8)
+                    split(usage.month)
+                    HStack(spacing: 14) { Key(color: Style.fill, text: L("代理")); Key(color: Style.good, text: L("直連")); Spacer(); Text(L("本月")).font(.caption).foregroundStyle(Style.quiet) }.padding(.top, 9)
+                }
+            } else {
+                Title(L("流量統計")); Spacer(minLength: 4)
+                Text(L("連接後開始統計")).font(.footnote).foregroundStyle(Style.quiet)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).accessibilityElement(children: .combine)
+        .onAppear { if usage == nil { usage = try? JSONDecoder().decode(Usage.self, from: saved) } }
+        .task(id: store.isOnline && shown) {
+            while store.isOnline, shown, !Task.isCancelled {
+                if let new = try? await store.api.usage() { usage = new; if !(store.api is Demo) { saved = (try? JSONEncoder().encode(new)) ?? saved } }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+    private func split(_ sum: Usage.Sum) -> some View { ShareBar(parts: [(sum.total - sum.direct, Style.fill), (sum.direct, Style.good)]) }
+    private func column(_ title: String, _ sum: Usage.Sum, _ font: Font) -> some View {
+        let text = bytes(sum.total)
+        return VStack(alignment: .leading, spacing: 2) { Title(title); Number(value: text.number, unit: text.unit, font: font) }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: Quality
+
+private struct DelayWidget: View {
+    @Environment(Store.self) private var store
+    let size: HomeWidget.Size
+    var body: some View {
+        let node = store.isOnline ? store.mainNode : nil, delay = node.map { store.delay(of: $0) } ?? Delay.untested, busy = node.map { store.testing.contains($0) } ?? false
+        Button { if let node { store.test([node]) } } label: {
+            HStack(spacing: Space.page) {
+                VStack(spacing: 2) {
+                    ZStack {
+                        Gauge(share: share(delay), color: Style.color(delay))
+                        if busy { ProgressView() } else if case .measured(let ms) = delay {
+                            VStack(spacing: -2) { Number(value: "\(ms)", font: .title2); Text("ms").font(.caption).foregroundStyle(Style.quiet) }
+                        } else { Text(node == nil ? "—" : delay.label).font(.footnote.weight(.medium)).foregroundStyle(Style.color(delay)).multilineTextAlignment(.center).padding(.horizontal, 14) }
+                    }
+                    Text(node ?? L("未連接")).font(.footnote).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle)
+                }
+                .aspectRatio(0.95, contentMode: .fit)
+                if size != .small {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L("節點延遲")).font(.headline).foregroundStyle(Style.text)
+                        trend(node)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(node == nil || store.progress != nil).accessibilityElement(children: .combine).accessibilityHint(L("測速"))
+    }
+    /// A full ring is a quick answer; it is empty where delays begin to count as high.
+    private func share(_ delay: Delay) -> Double { if case .measured(let ms) = delay { max(0.06, 1 - Double(ms) / Double(Delay.highFrom)) } else { 0 } }
+
+    @ViewBuilder private func trend(_ node: String?) -> some View {
+        let past = node.flatMap { store.snapshot.nodes[$0]?.history }?.suffix(12).map(\.delay) ?? []
+        if past.count < 2 { Text(L("多測幾次後，這裡會顯示變化。")).font(.footnote).foregroundStyle(Style.quiet) } else {
+            let top = Double(max(past.max() ?? 1, 1))
+            HStack(alignment: .bottom, spacing: 5) {
+                ForEach(Array(past.enumerated()), id: \.offset) { _, ms in
+                    GeometryReader { box in
+                        Capsule().fill(Style.color(Delay(milliseconds: ms)).opacity(0.75)).frame(height: ms > 0 ? max(5, box.size.height * Double(ms) / top) : 5).frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                    .frame(maxWidth: 12)
+                }
+            }
+            Text(L("最近 \(past.count) 次")).font(.caption).foregroundStyle(Style.quiet)
+        }
+    }
+}
+
+struct NodesWidget: View {
+    static let most = 8
+    @Environment(Store.self) private var store
+    let names: [String]?
+    let size: HomeWidget.Size
+    var body: some View {
+        // Until the user chooses, the first ones of the configuration.
+        let shown = Array((names.flatMap { $0.isEmpty ? nil : $0 } ?? Array(store.allTestable.prefix(Self.most))).prefix(size == .large ? Self.most : 3))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(L("節點監控")).font(.headline).foregroundStyle(Style.text)
+                Spacer()
+                Button { store.test(shown.filter { store.snapshot.nodes[$0] != nil }) } label: { Image(systemName: "bolt").font(.subheadline.weight(.medium)).foregroundStyle(Style.accent).frame(width: 32, height: 28).contentShape(.rect) }
+                    .buttonStyle(.plain).disabled(!store.isOnline || store.progress != nil || shown.isEmpty).accessibilityLabel(L("測速"))
+            }
+            if shown.isEmpty { Spacer(); Text(L("連接後會在這裡顯示。")).font(.footnote).foregroundStyle(Style.quiet); Spacer() }
+            ForEach(shown, id: \.self) { name in
+                let delay = store.isOnline ? store.delay(of: name) : .untested
+                HStack(spacing: 10) {
+                    Circle().fill(Style.color(delay)).frame(width: 7, height: 7)
+                    Text(name).font(.subheadline).foregroundStyle(Style.text).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    DelayBadge(delay: store.isOnline && store.snapshot.nodes[name] == nil ? .missing : delay, busy: store.testing.contains(name))
+                }
+                .frame(maxHeight: .infinity).accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+private struct ExitWidget: View {
+    @Environment(Store.self) private var store
+    @Environment(\.isShown) private var shown
+    @State private var exit: Exit?
+    @State private var found: String?
+    @State private var run = 0
+    let size: HomeWidget.Size
+    var body: some View {
+        let node = store.isOnline ? store.mainNode : nil
+        Button { found = nil; run += 1 } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack { Image(systemName: "globe.asia.australia.fill").font(.title2).foregroundStyle(node == nil ? Style.faint : Style.info); Spacer(); if node != nil, found != node { ProgressView().controlSize(.small) } }
+                Spacer(minLength: 0)
+                Text(exit?.place ?? (node == nil ? L("未連接") : found == node ? L("查不到") : L("正在查詢"))).font(size == .small ? .headline : .title3.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.8)
+                Text(exit?.v4 ?? exit?.v6 ?? "—").font(.footnote.monospacedDigit()).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.7)
+                if size == .small { Text(exit?.owner ?? " ").font(.caption).foregroundStyle(Style.quiet).lineLimit(1) } else {
+                    HStack { Text(exit?.owner ?? "—").lineLimit(1); Spacer(); Text(node.flatMap { store.snapshot.nodes[$0]?.type } ?? "") }.font(.footnote).foregroundStyle(Style.quiet)
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(node == nil).accessibilityElement(children: .combine)
+        .task(id: "\(node ?? "") \(run) \(shown)") {
+            guard shown else { return }
+            guard let node else { exit = nil; found = nil; return }
+            guard found != node else { return }
+            let new = await Exit.look(store.api, node)
+            if !Task.isCancelled { exit = new; found = node }
+        }
+    }
+}
+
+// MARK: Activity
+
+private struct RequestsWidget: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     let size: HomeWidget.Size
-    private let modes: [(RunMode, String)] = [(.rule, "arrow.triangle.branch"), (.global, "globe"), (.direct, "arrow.right")]
     var body: some View {
-        let now = store.config?.runMode ?? session.settings.mode
-        VStack(alignment: .leading, spacing: 10) {
-            if size != .small { Head(symbol: "arrow.triangle.branch", title: L("模式")) }
-            let layout = size == .small ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                ForEach(modes, id: \.0) { mode, symbol in
-                    Button { Task { await session.set(.mode(mode)) } } label: {
-                        Label(mode.title, systemImage: symbol).font(.subheadline.weight(.medium)).lineLimit(1).frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .foregroundStyle(now == mode ? Style.card : Style.text).background(now == mode ? Style.accent : Style.tile, in: .rect(cornerRadius: 13))
+        // Rejected ones close at once, so those that just ended count too.
+        let counts = (store.connections + store.closed).reduce(into: [Outbound: Int]()) { $0[$1.outbound, default: 0] += 1 }
+        Button { session.open(.requests) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) { Number(value: "\(store.connections.count)", font: .largeTitle); if size != .small { Text(L("個連線")).font(.subheadline).foregroundStyle(Style.quiet); Spacer() } }
+                if size == .small { Text(L("個連線")).font(.subheadline).foregroundStyle(Style.quiet) }
+                Spacer(minLength: 6)
+                if size != .small {
+                    ForEach(store.connections.prefix(size == .medium ? 2 : 9)) { item in
+                        HStack(spacing: 8) { Text(item.host).lineLimit(1).truncationMode(.middle).foregroundStyle(Style.text); Spacer(minLength: 8); Text(item.chains.first ?? "").lineLimit(1).foregroundStyle(item.outbound.color).layoutPriority(1) }
+                            .font(.footnote).frame(maxHeight: .infinity)
                     }
-                    .buttonStyle(.plain).accessibilityAddTraits(now == mode ? .isSelected : [])
+                    Spacer(minLength: 6)
                 }
+                ShareBar(parts: Outbound.allCases.map { (counts[$0] ?? 0, $0.color) })
+                HStack(spacing: size == .small ? 6 : 14) { ForEach(Outbound.allCases, id: \.self) { Key(color: $0.color, text: size == .small ? "\(counts[$0] ?? 0)" : "\($0.title) \(counts[$0] ?? 0)"); if size == .small, $0 != .reject { Spacer(minLength: 0) } } }
+                    .monospacedDigit().padding(.top, 9)
             }
-            .disabled(!store.isOnline)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(.rect)
         }
-        .animation(.smooth(duration: 0.25), value: now)
+        .buttonStyle(.plain).accessibilityElement(children: .combine)
     }
 }
+
+private struct DNSWidget: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+    @Environment(\.isShown) private var shown
+    @State private var asked = 0
+    @State private var cached = 0
+    @State private var failed = 0
+    @State private var waited = 0
+    let size: HomeWidget.Size
+    var body: some View {
+        let share = asked > 0 ? Double(cached) / Double(asked) : 0, sent = asked - cached
+        Button { session.open(.dns) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) { Text("DNS").font(.headline).foregroundStyle(Style.text); Text(L("\(asked) 次查詢")).font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1) }
+                    Spacer(minLength: 4)
+                    ZStack { Gauge(share: share, color: Style.info, width: 5); Text(asked > 0 ? "\(Int(share * 100))%" : "—").font(.caption2.weight(.medium).monospacedDigit()).foregroundStyle(Style.text) }.frame(width: 46, height: 46)
+                }
+                Spacer(minLength: 6)
+                let layout = size == .small ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: Space.page))
+                layout {
+                    fact(L("緩存命中"), "\(cached)"); fact(L("平均響應"), sent > 0 ? "\(waited / sent) ms" : "—")
+                    if size != .small { fact(L("失敗"), "\(failed)") }
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .combine)
+        .task(id: store.isOnline && shown) {
+            guard store.isOnline, shown else { return }
+            // Many questions come at once; they are counted first and shown once a second.
+            var new = (asked: 0, cached: 0, failed: 0, waited: 0), last = ContinuousClock.now
+            do {
+                for try await entry in store.api.queries() {
+                    new.asked += 1
+                    if entry.cached == true { new.cached += 1 } else { new.waited += entry.delay }
+                    if !(entry.error ?? "").isEmpty { new.failed += 1 }
+                    guard last.duration(to: .now) > .seconds(1) else { continue }
+                    (asked, cached, failed, waited) = (asked + new.asked, cached + new.cached, failed + new.failed, waited + new.waited)
+                    (new, last) = ((0, 0, 0, 0), .now)
+                }
+            } catch {}
+        }
+    }
+    private func fact(_ title: String, _ value: String) -> some View {
+        HStack { Text(title).foregroundStyle(Style.quiet); Spacer(minLength: 4); Text(value).foregroundStyle(Style.text).monospacedDigit() }.font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
+    }
+}
+
+private struct CoreWidget: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+    let size: HomeWidget.Size
+    /// iOS ends a VPN extension that uses more.
+    private let limit = 50 * 1_048_576
+    var body: some View {
+        let memory = store.memory.map(bytes)
+        HStack(spacing: Space.page) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) { Circle().fill(color).frame(width: 8, height: 8); Text(state).font(.subheadline.weight(.medium)).foregroundStyle(Style.text).lineLimit(1) }
+                Spacer(minLength: 4)
+                Number(value: memory?.number ?? "—", unit: memory?.unit ?? "")
+                ProgressView(value: min(1, Double(store.memory ?? 0) / Double(limit))).tint(Style.info).padding(.top, 6)
+                Text(L("記憶體，上限 50 MB")).font(.caption).foregroundStyle(Style.quiet).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 6)
+            }
+            if size != .small {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) { Title(L("運行時間")); if let date = session.vpn.startedAt, !session.isDemo { Text(date, style: .timer).font(.headline.monospacedDigit()).foregroundStyle(Style.text) } else { Text("—").font(.headline).foregroundStyle(Style.text) } }
+                    VStack(alignment: .leading, spacing: 2) { Title(L("版本")); Text(store.version.isEmpty ? "—" : "Concord " + store.version).font(.headline).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.7) }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+    private var state: String {
+        switch store.status { case .running: L("內核正常"); case .connecting: L("正在連接"); case .offline: L("內核沒有回應"); case .stopped: L("內核未運行") }
+    }
+    private var color: Color { switch store.status { case .running: Style.good; case .connecting: Style.slow; case .offline: Style.bad; case .stopped: Style.faint } }
+}
+
+// MARK: Shortcuts
 
 private struct GroupWidget: View {
     @Environment(Store.self) private var store
@@ -223,27 +579,30 @@ private struct GroupWidget: View {
         if let group = name.flatMap({ store.snapshot.nodes[$0] }) ?? (name == nil ? store.mainGroup : nil) {
             VStack(alignment: .leading, spacing: 10) {
                 Button { pick(group.name) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .top) { GroupIcon(group: group, color: Style.fill); Spacer(minLength: 0); DelayLabel(delay: store.delay(of: group.name)) }
-                        if size == .small { Spacer(minLength: 4) }
+                    let words = VStack(alignment: .leading, spacing: 1) {
                         Text(group.name).font(.headline).foregroundStyle(Style.text).lineLimit(1)
-                        Text(group.now ?? group.type).font(.caption).foregroundStyle(Style.quiet).lineLimit(1)
+                        Text(group.now ?? group.type).font(.footnote).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: size == .small ? .infinity : nil, alignment: .leading).contentShape(.rect)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: size == .small ? .top : .center, spacing: 10) { GroupIcon(group: group); if size != .small { words }; Spacer(minLength: 0); DelayLabel(delay: store.delay(of: group.name)) }
+                        if size == .small { Spacer(minLength: 4); words }
+                    }
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                if size == .medium { nodes(group, 2) } else if size == .large { nodes(group, 8) }
+                if size == .medium { nodes(group, 4) } else if size == .large { nodes(group, 12) }
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) { Head(symbol: "square.grid.2x2.fill", title: name ?? L("代理組")); Text(L("連接後會在這裡顯示。")).font(.caption).foregroundStyle(Style.quiet) }
+            VStack(alignment: .leading) { Title(name ?? L("代理組")); Spacer(); Text(L("連接後會在這裡顯示。")).font(.footnote).foregroundStyle(Style.quiet) }
         }
     }
     private func nodes(_ group: Proxy, _ count: Int) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.tile), GridItem(.flexible(), spacing: Space.tile)], spacing: Space.tile) {
             ForEach(Array((group.all ?? []).prefix(count).enumerated()), id: \.offset) { _, node in
+                let on = node == group.now
                 Button { Task { await store.select(node, in: group.name) } } label: {
-                    HStack { Text(node).lineLimit(1); Spacer(minLength: 0) }.font(.footnote.weight(.medium)).foregroundStyle(node == group.now ? Style.accent : Style.text)
-                        .padding(.horizontal, 10).frame(height: 40).background(node == group.now ? Style.fill.opacity(0.15) : Style.tile, in: .rect(cornerRadius: 12))
+                    Text(node).lineLimit(1).truncationMode(.middle).font(.footnote.weight(on ? .medium : .regular)).foregroundStyle(on ? Style.accent : Style.text).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10).frame(height: 36).background(on ? Style.fill.opacity(0.14) : Style.tile, in: .rect(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain).disabled(!group.isSelectable)
             }
@@ -251,68 +610,30 @@ private struct GroupWidget: View {
     }
 }
 
-private struct DelayWidget: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        let node = store.mainGroup.flatMap { store.snapshot.route(from: $0.name).last }, delay = node.map { store.delay(of: $0) } ?? Delay.untested
-        Button { if let node { store.test([node]) } } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Head(symbol: "bolt.fill", title: L("節點延遲"))
-                Spacer(minLength: 4)
-                if let node, store.testing.contains(node) { ProgressView() } else if case .measured(let ms) = delay { Number(value: "\(ms)", unit: "ms") } else { Text(delay.label).font(.title3.weight(.semibold)).foregroundStyle(Style.color(delay)) }
-                Text(node ?? "—").font(.caption).foregroundStyle(Style.quiet).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(.rect)
-        }
-        .buttonStyle(.plain).disabled(!store.isOnline || store.progress != nil)
-    }
-}
-
-private struct RequestsWidget: View {
+private struct TailscaleWidget: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
+    @Environment(\.isShown) private var shown
+    @State private var status: TailscaleStatus?
     let size: HomeWidget.Size
+    private var on: Bool { session.isDemo || session.settings.tailscaleOn == true }
     var body: some View {
-        Button { session.open(.requests) } label: {
+        let online = status?.state == "running" ? status?.peers.filter(\.online) ?? [] : []
+        Button { session.open(.tailscale) } label: {
             VStack(alignment: .leading, spacing: 6) {
-                HStack { Head(symbol: "arrow.left.arrow.right", title: L("請求")); Spacer(); if size != .small { Text("\(store.connections.count)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Style.text) } }
-                if size == .small { Spacer(minLength: 0); Number(value: "\(store.connections.count)"); Text(L("目前連線")).font(.caption).foregroundStyle(Style.quiet) } else {
-                    ForEach(store.connections.prefix(size == .medium ? 4 : 11)) { item in
-                        HStack { Text(item.host).lineLimit(1).truncationMode(.middle).foregroundStyle(Style.text); Spacer(minLength: 8); Text(item.chains.first ?? "").lineLimit(1).foregroundStyle(Style.quiet) }.font(.caption)
-                    }
+                HStack { Text("Tailscale").font(.headline).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 4); Circle().fill(online.isEmpty ? Style.faint : Style.good).frame(width: 8, height: 8) }
+                if !on || status?.state != "running" {
+                    Spacer(minLength: 0); Text(!on ? L("未開啟") : status?.title ?? L("未連接")).font(.subheadline).foregroundStyle(Style.quiet)
+                } else if size == .small { Spacer(minLength: 0); Number(value: "\(online.count)"); Text(L("部裝置在線")).font(.footnote).foregroundStyle(Style.quiet) } else {
+                    ForEach(online.prefix(4)) { device in HStack { Text(device.name).foregroundStyle(Style.text); Spacer(); Text(device.addrs.first ?? "").foregroundStyle(Style.quiet).monospacedDigit() }.font(.footnote).lineLimit(1) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct TailscaleWidget: View {
-    @Environment(Session.self) private var session
-    @Environment(Store.self) private var store
-    @State private var status: TailscaleStatus?
-    let size: HomeWidget.Size
-    private var on: Bool { session.isDemo || session.settings.tailscaleOn == true }
-    var body: some View {
-        Button { session.open(.tailscale) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Head(symbol: "circle.grid.3x3", title: "Tailscale")
-                if size == .small { Spacer(minLength: 0) }
-                if !on { Text(L("未開啟")).font(.headline).foregroundStyle(Style.text) }
-                else if let status, status.state == "running" {
-                    let online = status.peers.filter(\.online)
-                    if size == .small { Number(value: "\(online.count)"); Text(L("部裝置在線")).font(.caption).foregroundStyle(Style.quiet) } else {
-                        ForEach(online.prefix(4)) { device in HStack { Text(device.name).foregroundStyle(Style.text); Spacer(); Text(device.addrs.first ?? "").foregroundStyle(Style.quiet) }.font(.caption).lineLimit(1) }
-                    }
-                } else { Text(status?.title ?? L("未連接")).font(.headline).foregroundStyle(Style.text) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .task(id: on && store.isOnline) {
-            status = nil
-            while on, store.isOnline, !Task.isCancelled { status = (try? await store.api.tailscale()) ?? status; try? await Task.sleep(for: .seconds(15)) }
+        .task(id: on && store.isOnline && shown) {
+            if !on || !store.isOnline { status = nil }
+            while on, store.isOnline, shown, !Task.isCancelled { status = (try? await store.api.tailscale()) ?? status; try? await Task.sleep(for: .seconds(15)) }
         }
     }
 }
@@ -324,26 +645,17 @@ private struct ProfileWidget: View {
     var body: some View {
         Button { session.tab = .profiles } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Head(symbol: "doc.text.fill", title: L("配置"))
-                Spacer(minLength: 0)
+                Title(L("配置"))
                 Text(library.selected?.name ?? L("先到「配置」加入訂閱")).font(.headline).foregroundStyle(Style.text).lineLimit(size == .small ? 2 : 1)
+                Spacer(minLength: 0)
                 if let usage = library.selected?.usage, usage.total > 0 {
+                    Text("\(bytes(usage.used).text) / \(bytes(usage.total).text)").font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1).minimumScaleFactor(0.7)
                     ProgressView(value: min(1, Double(usage.used) / Double(usage.total))).tint(Style.fill)
-                    Text("\(bytes(usage.used).text) / \(bytes(usage.total).text)").font(.caption.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1).minimumScaleFactor(0.7)
-                } else if let profile = library.selected { Text(L("\(profile.nodes) 個節點")).font(.caption).foregroundStyle(Style.quiet) }
+                } else if let profile = library.selected { Text(L("\(profile.nodes) 個節點")).font(.footnote).foregroundStyle(Style.quiet) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct MemoryWidget: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        let memory = store.memory.map(bytes)
-        VStack(alignment: .leading, spacing: 2) { Head(symbol: "memorychip", title: L("內核記憶體")); Spacer(minLength: 0); Number(value: memory?.number ?? "—", unit: memory?.unit ?? "") }
-            .accessibilityElement(children: .combine)
     }
 }
 
@@ -354,8 +666,8 @@ private struct ToolsWidget: View {
             ForEach([MorePage.capture, .diagnostics, .test, .logs], id: \.self) { page in
                 Button { session.open(page) } label: {
                     VStack(spacing: 8) {
-                        page.label.labelStyle(.iconOnly).font(.title3.weight(.medium)).foregroundStyle(Style.accent).frame(width: 54, height: 54).background(Style.tile, in: .circle)
-                        Text(page.title).font(.caption).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.7)
+                        page.label.labelStyle(.iconOnly).font(.title3).foregroundStyle(Style.accent).frame(width: 54, height: 54).background(Style.fill.opacity(0.12), in: .circle)
+                        Text(page.title).font(.footnote).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
                 }

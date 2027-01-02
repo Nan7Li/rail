@@ -83,6 +83,7 @@ jobs:
           retention-days: 14
   screenshots:
     if: ${{ inputs.screenshots }}
+    strategy: {fail-fast: false, matrix: {look: [light, dark], part: [main, pages]}}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -99,28 +100,30 @@ jobs:
           xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Rail.app
           mkdir -p shots
-          for look in light dark; do
-            xcrun simctl ui "$id" appearance $look
-            for tab in home proxies profiles more; do
-              xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab $tab -demo
-              sleep 5
-              xcrun simctl io "$id" screenshot "shots/$tab-$look.png"
-            done
-            for extra in edit gallery; do
-              xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab home -$extra YES -demo
-              sleep 4; xcrun simctl io "$id" screenshot "shots/$extra-$look.png"
-            done
-            xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab proxies -group "AI 服務" -demo
-            sleep 4; xcrun simctl io "$id" screenshot "shots/picker-$look.png"
-            xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab profiles -form YES -demo
-            sleep 4; xcrun simctl io "$id" screenshot "shots/form-$look.png"
-            for page in $(sed -n "s/^    case \(requests, .*\)/\1/p" Sources/App/MoreView.swift | tr -d ,); do
-              xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" -tab more -page $page -demo
-              sleep 3; xcrun simctl io "$id" screenshot "shots/$page-$look.png"
-            done
-          done
+          look=${{ matrix.look }}; xcrun simctl ui "$id" appearance $look
+          shot() { # name, seconds, arguments
+            local name=$1 wait=$2; shift 2
+            xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -AppleLanguages "(zh-Hant)" "$@" > /dev/null
+            sleep "$wait"; xcrun simctl io "$id" screenshot "shots/$name-$look.png" 2> /dev/null
+          }
+          case ${{ matrix.part }} in
+            main)
+              shot warm 8 -tab home -demo
+              shot home 6 -tab home -demo
+              shot home-end 6 -tab home -demo -end YES
+              shot home-off 4 -tab home
+              shot home-failed 5 -tab home -demo -node "英國 01"
+              shot home-testing 6 -tab home -demo -slow YES
+              for extra in edit gallery; do shot $extra 4 -tab home -demo -$extra YES; done
+              for tab in proxies profiles more; do shot $tab 4 -tab $tab -demo; done
+              shot picker 4 -tab proxies -group "AI 服務" -demo
+              shot picker-testing 6 -tab proxies -group "默認代理" -demo -slow YES
+              shot form 4 -tab profiles -form YES -demo;;
+            pages)
+              for page in $(sed -n "s/^    case \(requests, .*\)/\1/p" Sources/App/MoreView.swift | tr -d ,); do shot $page 3 -tab more -page $page -demo; done;;
+          esac
       - uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: "screenshots-${{ matrix.part }}-${{ matrix.look }}"
           path: shots
           retention-days: 7

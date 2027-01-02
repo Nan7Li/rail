@@ -5,13 +5,13 @@ struct HomeWidget: Codable, Equatable, Identifiable, Sendable {
     /// A small one is half a row wide, a large one two rows high.
     enum Size: String, Codable, CaseIterable, Sendable { case small, medium, large }
     enum Kind: String, Codable, CaseIterable, Sendable {
-        case power, route, speed, mode, group, delay, requests, tailscale, profile, memory, tools
+        case power, route, speed, delay, requests, core, exit, usage, dns, nodes, group, mode, tailscale, profile, tools
         var sizes: [Size] {
             switch self {
-            case .power, .mode, .tailscale, .profile: [.small, .medium]
+            case .power, .delay, .core, .exit, .usage, .dns, .mode, .tailscale, .profile: [.small, .medium]
             case .route, .tools: [.medium]
             case .speed, .group, .requests: [.small, .medium, .large]
-            case .delay, .memory: [.small]
+            case .nodes: [.medium, .large]
             }
         }
     }
@@ -20,10 +20,12 @@ struct HomeWidget: Codable, Equatable, Identifiable, Sendable {
     var size: Size
     /// Which group it shows; nil is the one that catches everything else.
     var group: String?
+    /// Which nodes it watches.
+    var nodes: [String]?
 
     static var standard: [HomeWidget] {
-        [.init(kind: .power, size: .medium), .init(kind: .route, size: .medium), .init(kind: .speed, size: .small), .init(kind: .group, size: .small),
-         .init(kind: .mode, size: .medium), .init(kind: .delay, size: .small), .init(kind: .requests, size: .small), .init(kind: .tools, size: .medium)]
+        [.init(kind: .power, size: .medium), .init(kind: .route, size: .medium), .init(kind: .speed, size: .medium), .init(kind: .delay, size: .small),
+         .init(kind: .requests, size: .small), .init(kind: .usage, size: .medium), .init(kind: .core, size: .small), .init(kind: .dns, size: .small)]
     }
 
     struct Place: Equatable { var row: Int; var column: Int }

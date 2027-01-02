@@ -1,33 +1,31 @@
 import SwiftUI
 
-/// Rail's own colours. Light pages are warm grey, dark ones nearly black; cards are told apart by brightness, not by borders.
+/// The colours. Surfaces and text are the system's, so both looks and higher contrast come with them; the one brand colour is Rail's coral.
 enum Style {
-    static let page = pair(0xf3f2f0, 0x0e0e10)
-    static let card = pair(0xffffff, 0x1b1b1f)
-    static let tile = pair(0xf3f2f0, 0x28282d)
-    static let text = pair(0x1a1a1c, 0xf5f4f2)
-    static let quiet = pair(0x6b6964, 0xa09e99)
+    static let page = Color(.systemGroupedBackground)
+    static let card = Color(.secondarySystemGroupedBackground)
+    /// On a card: a node that is not chosen, a quiet button.
+    static let tile = Color(.tertiarySystemGroupedBackground)
+    static let text = Color(.label)
+    static let quiet = Color(.secondaryLabel)
+    static let faint = Color(.tertiaryLabel)
+    static let edge = Color(.separator)
     /// For words and small signs; `fill` is the brighter one for areas and lines.
     static let accent = pair(0xb5472a, 0xf0997b)
     static let fill = pair(0xe0704c, 0xf0997b)
+    /// Behind white signs, in both looks.
+    static let accentDeep = pair(0xc9583a, 0xc9583a)
     static let good = pair(0x1f7a4d, 0x5dcaa5)
     static let slow = pair(0x96590a, 0xf2b45c)
     static let bad = pair(0xb3303a, 0xf08a8f)
-
-    /// Every group is a line with its own colour, like on a transit map.
-    private static let lines = [
-        fill, pair(0x5b4bc4, 0xafa9ec), pair(0x0b6fa8, 0x85b7eb), pair(0x1f7a4d, 0x5dcaa5),
-        pair(0xa8366f, 0xed93b1), pair(0x87600c, 0xfac775), pair(0x0f6e6e, 0x6fd0cf), pair(0x7a4a1e, 0xd8a878),
-    ]
-    static func line(_ index: Int) -> Color { lines[index % lines.count] }
-    /// The same colour, dark enough for small text.
-    static func word(_ color: Color) -> Color { color == fill ? accent : color }
+    /// The second colour of a chart, next to the brand's.
+    static let info = pair(0x4a6a8a, 0x8fb0d0)
 
     static func color(_ delay: Delay) -> Color {
         switch delay.tier {
         case .low: good
-        case .slow, .high: slow
-        case .failed: bad
+        case .slow: slow
+        case .high, .failed: bad
         case .untested: quiet
         }
     }
@@ -69,25 +67,60 @@ struct DelayLabel: View {
     }
 }
 
-/// The way traffic takes, drawn as a line with stations.
-struct RouteLine: View {
-    let stops: [String]
-    let color: Color
+/// The sizes every page takes its measures from.
+enum Space { static let page: CGFloat = 16, gap: CGFloat = 12, card: CGFloat = 14, tile: CGFloat = 8 }
+enum Radius { static let badge: CGFloat = 7, tile: CGFloat = 12, card: CGFloat = 18, widget: CGFloat = 22, sheet: CGFloat = 26 }
+
+extension View {
+    /// A card on the page: a hairline and a faint shadow set it off.
+    func card(_ radius: CGFloat = Radius.card, fill: some ShapeStyle = Style.card) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background { shape.fill(fill).shadow(color: .black.opacity(0.05), radius: 5, y: 2) }
+            .overlay { shape.strokeBorder(Style.edge.opacity(0.35), lineWidth: 0.5).allowsHitTesting(false) }
+    }
+}
+
+extension EnvironmentValues {
+    /// False while the page is not on the screen; charts and trains then rest.
+    @Entry var isShown = true
+}
+
+/// The delay of a node to choose, in a box of a steady width.
+struct DelayBadge: View {
+    let delay: Delay
+    var busy = false
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
-                VStack(spacing: 6) {
-                    HStack(spacing: 0) {
-                        Rectangle().fill(index == 0 ? .clear : color).frame(height: 3)
-                        Circle().strokeBorder(color, lineWidth: 3).frame(width: 13, height: 13)
-                        Rectangle().fill(index == stops.count - 1 ? .clear : color).frame(height: 3)
-                    }
-                    Text(stop).font(.caption2.weight(.medium)).foregroundStyle(Style.text).lineLimit(1).truncationMode(.middle).padding(.horizontal, 2)
+        Text(busy ? "···" : delay.label).font(.caption.weight(.medium).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
+            .foregroundStyle(busy ? Style.quiet : Style.color(delay)).contentTransition(.numericText())
+            .frame(minWidth: 44).padding(.horizontal, 6).padding(.vertical, 3)
+            .background((busy ? Style.quiet : Style.color(delay)).opacity(0.11), in: .rect(cornerRadius: Radius.badge, style: .continuous))
+            .animation(.smooth(duration: 0.25), value: delay).animation(.smooth(duration: 0.25), value: busy)
+            .accessibilityLabel(busy ? L("測試中") : delay.label)
+    }
+}
+
+/// Picks one of a few. The chosen one is a raised pill that slides.
+struct SegmentBar<Value: Hashable>: View {
+    let items: [(value: Value, title: String)]
+    let chosen: Value?
+    let pick: (Value) -> Void
+    @Namespace private var space
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.value) { item in
+                let on = item.value == chosen
+                Button { pick(item.value) } label: {
+                    Text(item.title).font(.subheadline.weight(on ? .semibold : .regular)).foregroundStyle(on ? Style.accent : Style.text).lineLimit(1)
+                        .frame(maxWidth: .infinity).frame(height: 32)
+                        .background { if on { Capsule().fill(Style.card).shadow(color: .black.opacity(0.1), radius: 3, y: 1).matchedGeometryEffect(id: "on", in: space) } }
+                        .contentShape(.capsule)
                 }
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel(stops.joined(separator: " → "))
+        .padding(3).background(Color(.tertiarySystemFill), in: .capsule)
+        .animation(still ? nil : .smooth(duration: 0.28), value: chosen)
     }
 }
 

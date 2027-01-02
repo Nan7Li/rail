@@ -36,6 +36,7 @@ protocol Controlling: Sendable {
     func resolve(_ name: String) async throws -> [String]
     /// Reads a small page through one node, whatever the rules say.
     func fetch(_ url: String, via node: String) async throws -> Fetched
+    func usage() async throws -> Usage
     func automation() async throws -> AutomationStatus
     func setAutomation(_ automation: Automation) async throws
     func revert(_ event: String) async throws
@@ -214,6 +215,7 @@ struct Controller: Controlling {
         return Fetched(status: 200, ms: reply.delay, body: reply.body)
     }
     private static func object<T: Encodable>(_ value: T) throws -> [String: Any] { try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: Any] ?? [:] }
+    func usage() async throws -> Usage { try await link.call("rail.usage") }
     func automation() async throws -> AutomationStatus { try await link.call("rail.automation") }
     func setAutomation(_ automation: Automation) async throws { try await link.call("rail.setAutomation", Self.object(automation)) as Data }
     func revert(_ event: String) async throws { try await link.call("rail.revert", ["id": event]) as Data }

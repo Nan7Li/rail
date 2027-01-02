@@ -154,7 +154,6 @@ struct DiagnosticsView: View {
 
 /// Shows who the two ways out look like, and opens well-known sites through one of them.
 struct TestView: View {
-    private struct Exit { var v4: String?; var v6: String?; var place: String?; var owner: String?; var edge: String? }
     private static let sites = [
         ("Cloudflare", "https://www.cloudflare.com/cdn-cgi/trace"), ("GitHub", "https://github.com"), ("Google", "https://www.google.com/generate_204"),
         ("YouTube", "https://www.youtube.com/generate_204"), ("Apple", "https://captive.apple.com/hotspot-detect.html"), ("ChatGPT", "https://chatgpt.com/favicon.ico"),
@@ -229,18 +228,7 @@ struct TestView: View {
         let api = store.api
         await withTaskGroup(of: (String, Exit).self) { group in
             for node in Set(["DIRECT", exit]) {
-                group.addTask {
-                    async let v4 = try? api.fetch("https://api.ipify.org", via: node)
-                    async let v6 = try? api.fetch("https://api6.ipify.org", via: node)
-                    async let info = try? api.fetch("https://ipinfo.io/json", via: node)
-                    async let trace = try? api.fetch("https://www.cloudflare.com/cdn-cgi/trace", via: node)
-                    struct Info: Decodable { var ip: String?; var city: String?; var country: String?; var org: String? }
-                    let found = await info.flatMap { try? JSONDecoder().decode(Info.self, from: Data($0.body.utf8)) }
-                    let edge = await trace?.body.split(separator: "\n").first { $0.hasPrefix("colo=") }.map { String($0.dropFirst(5)) }
-                    func address(_ reply: Fetched?) -> String? { reply.flatMap { $0.status == 200 && $0.body.count < 46 ? $0.body : nil } }
-                    let place = [found?.country.flatMap { Locale.current.localizedString(forRegionCode: $0) }, found?.city].compactMap { $0 }.joined(separator: " · ")
-                    return (node, Exit(v4: address(await v4), v6: address(await v6), place: place.isEmpty ? nil : place, owner: found?.org, edge: edge))
-                }
+                group.addTask { (node, await Exit.look(api, node)) }
             }
             for await (node, info) in group { exits[node] = info }
         }

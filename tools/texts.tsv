@@ -158,7 +158,6 @@ TLS 指紋	TLS 指纹	TLS fingerprint
 必填	必填	Required
 選填	选填	Optional
 裡面沒有節點	里面没有节点	There are no nodes in it
-內核記憶體	内核内存	Core memory
 斷開	断开	Close
 連接	连接	Connect
 模式	模式	Mode
@@ -166,7 +165,6 @@ TLS 指紋	TLS 指纹	TLS fingerprint
 未連接	未连接	Not connected
 內核沒有回應	内核没有响应	The core did not answer
 已連接	已连接	Connected
-畫面上的資料不是真的	画面上的数据不是真的	The data shown is made up
 先到「配置」加入訂閱	先到“配置”添加订阅	Add a subscription under Profiles first
 目前路線	当前路线	Current route
 下載	下载	Download
@@ -450,16 +448,12 @@ DNS、IPv6、端口和日誌級別。	DNS、IPv6、端口和日志级别。	DNS,
 網速	网速	Speed
 節點延遲	节点延迟	Node delay
 常用工具	常用工具	Tools
-連接或斷開 VPN。	连接或断开 VPN。	Connects or disconnects the VPN.
-流量經過哪個代理組和節點。	流量经过哪个代理组和节点。	The group and node your traffic takes.
 即時的下載和上傳速度。	实时的下载和上传速度。	Live download and upload speed.
 切換規則、全局和直連。	切换规则、全局和直连。	Switches between rule, global and direct.
 查看和切換一個代理組的節點，可以加入多個。	查看和切换一个代理组的节点，可以添加多个。	Shows and changes the node of a group. You can add several.
 目前節點的延遲，點一下重新測速。	当前节点的延迟，点一下重新测速。	Delay of the current node. Tap to test again.
-最近的連線。	最近的连接。	Recent connections.
 在線的裝置。	在线的设备。	Devices that are online.
 正在使用的配置和剩餘流量。	正在使用的配置和剩余流量。	The profile in use and its remaining data.
-內核用了多少記憶體。	内核用了多少内存。	How much memory the core uses.
 直接打開抓包、診斷、測試和日誌。	直接打开抓包、诊断、测试和日志。	Opens capture, diagnostics, tests and logs.
 搜尋小組件	搜索小组件	Search widgets
 超時	超时	Timed out
@@ -494,7 +488,46 @@ DNS、IPv6、端口和日誌級別。	DNS、IPv6、端口和日志级别。	DNS,
 節點測速	节点测速	Node tests
 本次下載 {0}	本次下载 {0}	Downloaded {0}
 本次上傳 {0}	本次上传 {0}	Uploaded {0}
-目前連線	当前连接	open now
 未開啟	未开启	Off
 部裝置在線	台设备在线	devices online
 這個節點能打開網頁，用了 {0} ms。可能是測速網址打不開，可以到「延遲測試」更換。	这个节点能打开网页，用了 {0} ms。可能是测速网址打不开，可以到「延迟测试」更换。	This node can open web pages and took {0} ms. The test URL may be unreachable; you can change it under Delay test.
+恢復預設佈局	恢复默认布局	Restore default layout
+恢復預設佈局？	恢复默认布局？	Restore the default layout?
+你加入和移動過的小組件會換回原來的樣子。	你添加和移动过的小组件会换回原来的样子。	Widgets you added or moved go back to how they were.
+選擇節點	选择节点	Choose nodes
+內核狀態	内核状态	Core status
+出口資訊	出口信息	Exit
+流量統計	流量统计	Data used
+DNS 監控	DNS 监控	DNS monitor
+節點監控	节点监控	Node monitor
+連接或斷開 VPN，切換規則、全局和直連。	连接或断开 VPN，切换规则、全局和直连。	Connects the VPN and switches between rule, global and direct.
+流量經過哪些代理組和節點。有流量時，列車才會開動。	流量经过哪些代理组和节点。有流量时，列车才会开动。	The groups and nodes your traffic takes. The train runs only while there is traffic.
+目前的連線，以及代理、直連和攔截各佔多少。	当前的连接，以及代理、直连和拦截各占多少。	Open connections, and how many are proxied, direct or blocked.
+內核的記憶體、運行時間和狀態。	内核的内存、运行时间和状态。	Memory, uptime and state of the core.
+目前出口的 IP、地區和營運商。會向 ipify.org 和 ipinfo.io 查詢。	当前出口的 IP、地区和运营商。会向 ipify.org 和 ipinfo.io 查询。	IP, place and provider of the current exit. Asks ipify.org and ipinfo.io.
+今日、本月和累計用了多少流量。	今日、本月和累计用了多少流量。	Data used today, this month and in total.
+DNS 查詢、緩存命中和響應時間，只計算首頁打開時的查詢。	DNS 查询、缓存命中和响应时间，只计算首页打开时的查询。	DNS queries, cache hits and response time, counted while the home page is open.
+你選擇的幾個節點的延遲和狀態。	你选择的几个节点的延迟和状态。	Delay and state of the nodes you choose.
+連接後才能選擇節點。	连接后才能选择节点。	Connect to choose nodes.
+選擇節點 {0}/{1}	选择节点 {0}/{1}	Choose nodes {0}/{1}
+，{0} 連不上	，{0} 连不上	, {0} does not answer
+測試中	测试中	Testing
+連接後顯示流量曲線	连接后显示流量曲线	The chart appears once connected
+今日流量	今日流量	Today
+本月 {0}	本月 {0}	Month {0}
+今日	今日	Today
+本月	本月	This month
+累計	累计	Total
+連接後開始統計	连接后开始统计	Counting starts once connected
+多測幾次後，這裡會顯示變化。	多测几次后，这里会显示变化。	After a few tests, changes show up here.
+最近 {0} 次	最近 {0} 次	Last {0}
+正在查詢	正在查询	Looking up
+個連線	个连接	connections
+{0} 次查詢	{0} 次查询	{0} queries
+緩存命中	缓存命中	Cache hits
+平均響應	平均响应	Average
+失敗	失败	Failed
+記憶體，上限 50 MB	内存，上限 50 MB	Memory, 50 MB at most
+運行時間	运行时间	Uptime
+內核正常	内核正常	Core running
+內核未運行	内核未运行	Core not running

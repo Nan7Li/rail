@@ -30,7 +30,7 @@ struct PoolView: View {
         .safeAreaInset(edge: .bottom) {
             if !chosen.isEmpty {
                 Button { composing = true } label: { Text(L("用 \(chosen.count) 個節點組合配置")).font(.headline).foregroundStyle(Style.card).frame(maxWidth: .infinity, minHeight: 50) }
-                    .background(Style.accent, in: .rect(cornerRadius: 12)).padding(16).background(.bar)
+                    .background(Style.accent, in: .rect(cornerRadius: Radius.tile)).padding(16).background(.bar)
             }
         }
         .task(id: library.profiles.map(\.updated)) { sources = await library.profileNodes() }

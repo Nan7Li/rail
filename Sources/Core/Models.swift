@@ -65,12 +65,13 @@ enum Delay: Equatable, Hashable, Sendable {
     init(milliseconds: Int) { self = milliseconds > 0 ? .measured(milliseconds) : .failed }
 
     enum Tier: CaseIterable, Sendable { case low, slow, high, failed, untested }
-    /// Same limits as Rail on the desktop.
+    /// Same limits as Rail on the desktop. Everything that colours or sorts delays uses these.
+    static let slowFrom = 200, highFrom = 800
     var tier: Tier {
         switch self {
         case .untested: .untested
         case .failed, .timedOut, .missing: .failed
-        case .measured(let ms): ms < 200 ? .low : ms < 800 ? .slow : .high
+        case .measured(let ms): ms < Self.slowFrom ? .low : ms < Self.highFrom ? .slow : .high
         }
     }
     /// Smaller is better; nodes without a result go last.

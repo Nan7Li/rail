@@ -5,6 +5,7 @@ actor CoreHost {
     static let addresses = (v4: "172.19.0.1", v6: "fdfe:dcba:9876::1", dns: "172.19.0.2", mtu: 4064)
     let client = CoreClient()
     let automation: Automation
+    private let usage: Usage
     private let home: URL, port: Int, secret: String
     private var loaded = false, capturing = false
     private var gate: Gate?
@@ -12,7 +13,7 @@ actor CoreHost {
     private var running: URL { home.appending(path: "running.json") }
 
     /// The Clash interface listens on `port`, the core's own sessions on the one after it.
-    init(home: URL, port: Int, secret: String) { self.home = home; self.port = port; self.secret = secret; automation = Automation(client: client, home: home) }
+    init(home: URL, port: Int, secret: String) { self.home = home; self.port = port; self.secret = secret; automation = Automation(client: client, home: home); usage = Usage(client: client, home: home) }
 
     /// `fresh`: the app sends the configuration in a moment. Until then nothing may leave the phone unproxied.
     func start(fresh: Bool, dns: [String], tunnel: Int32?, workers: UInt32 = 0) async throws {
@@ -38,10 +39,12 @@ actor CoreHost {
         try await gate.open()
         self.gate = gate
         await automation.start()
+        await usage.start()
     }
 
     func stop() async {
         await automation.stop()
+        await usage.stop()
         gate?.close()
         _ = try? await client.call("tun.stop")
         _ = try? await client.call("engine.stop")
@@ -78,6 +81,7 @@ actor CoreHost {
             if method == "rail.load" { try await apply(data, selection: params["selection"] as? [String: String]) }
             try data.write(to: saved, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return [:] as [String: Any]
+        case "rail.usage": return await usage.report()
         case "rail.automation": return try await automation.status
         case "rail.setAutomation":
             try await automation.set(JSONSerialization.data(withJSONObject: params), keep: true)

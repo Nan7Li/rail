@@ -22,5 +22,5 @@ struct MainView: View {
 }
 
 extension View {
-    func panel() -> some View { padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Style.card, in: .rect(cornerRadius: 20)) }
+    func panel() -> some View { padding(Space.page).frame(maxWidth: .infinity, alignment: .leading).card() }
 }

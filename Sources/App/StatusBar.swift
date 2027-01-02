@@ -23,7 +23,7 @@ private struct StatusBar: View {
 
     private var start: some View {
         Button { Task { await session.toggle() } } label: {
-            Image(systemName: "power").font(.title2.weight(.semibold)).foregroundStyle(Style.accent).frame(width: 58, height: 58).contentShape(.circle).glass(Circle())
+            Image(systemName: "power").font(.title2.weight(.medium)).foregroundStyle(Style.accent).frame(width: 58, height: 58).contentShape(.circle).glass(Circle())
         }
         .buttonStyle(.plain).accessibilityLabel(L("連接"))
     }

@@ -60,7 +60,7 @@ struct CaptureView: View {
 extension Draft: Identifiable { var id: String { method + url } }
 
 private func color(status: Int) -> Color {
-    switch status { case 200..<300: Style.good; case 300..<400: Style.line(2); case 400..<500: Style.slow; case 500...: Style.bad; default: Style.quiet }
+    switch status { case 200..<300: Style.good; case 300..<400: Style.info; case 400..<500: Style.slow; case 500...: Style.bad; default: Style.quiet }
 }
 
 private struct FlowRow: View {

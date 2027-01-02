@@ -41,6 +41,19 @@ struct RuleSet: Codable, Equatable, Identifiable, Sendable {
     }()
 }
 
+/// What the extension counted, also while the app was closed.
+struct Usage: Codable, Equatable, Sendable {
+    struct Sum: Codable, Equatable, Sendable {
+        var up: Int; var down: Int
+        /// The part of both that did not go through a node.
+        var direct: Int
+        var total: Int { up + down }
+    }
+    var today: Sum; var month: Sum; var all: Sum
+    /// Unix seconds.
+    var since: Int
+}
+
 struct Fetched: Decodable, Sendable { var status: Int; var ms: Int; var body: String }
 
 /// What the extension does by itself while the app is closed.
