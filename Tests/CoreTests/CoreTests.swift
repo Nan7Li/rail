@@ -255,6 +255,36 @@ final class ProfileTests: XCTestCase {
     }
 }
 
+final class ExitTests: XCTestCase {
+    private let home = #"{"ip": "168.95.1.1", "is_datacenter": false, "isResidential": true, "is_vpn": false, "is_proxy": true, "is_tor": false, "is_mobile": false, "company_name": "Other", "asn": 3462, "asOrganization": "A \"B\" \u4e2d, Ltd.", "countryCode": "tw", "city": "", "asn_kind": "residential", "trust_score": 81, "geo_sources": [{"city": "Tai"#
+    func testAnswerThatIsCut() throws {
+        let report = try XCTUnwrap(ExitReport(ip: "168.95.1.1", answer: home))
+        XCTAssertEqual(report.kind, .home); XCTAssertEqual(report.score, 81); XCTAssertEqual(report.grade, .clean)
+        XCTAssertEqual(report.owner, "A \"B\" 中, Ltd."); XCTAssertEqual(report.country, "TW"); XCTAssertEqual(report.asn, 3462); XCTAssertEqual(report.marks, ["Proxy"])
+        XCTAssertNil(report.city)
+    }
+    func testKinds() {
+        func kind(_ text: String) -> ExitReport.Kind? { ExitReport(ip: "1.1.1.1", answer: "{\(text), \"trust_score\": 50}")?.kind }
+        XCTAssertEqual(kind(#""is_datacenter": true, "isResidential": false"#), .center); XCTAssertEqual(kind(#""is_datacenter": true, "isResidential": null"#), .center)
+        XCTAssertEqual(kind(#""isResidential": true, "is_mobile": true"#), .mobile); XCTAssertEqual(kind(#""isResidential": null"#), .unknown)
+        XCTAssertNil(ExitReport(ip: "1.1.1.1", answer: "<html>busy</html>"))
+    }
+    func testWays() {
+        func group(_ name: String, _ now: String) -> Proxy { Proxy(name: name, type: "Selector", udp: true, now: now, all: [now]) }
+        var all = Dictionary(uniqueKeysWithValues: [group("Main", "Auto"), group("Auto", "HK"), group("Video", "JP"), group("AI", "HK"), group("Home", "DIRECT"), group("Ads", "REJECT"), group("Unused", "US")].map { ($0.name, $0) })
+        for (name, type) in [("HK", "Vless"), ("JP", "Trojan"), ("US", "Trojan"), ("DIRECT", "Direct"), ("REJECT", "Reject")] { all[name] = Proxy(name: name, type: type, udp: true) }
+        let snapshot = ProxySnapshot(proxies: all, providers: []), targets = ["Ads", "Video", "AI", "Home", "JP", "Gone", "Main"]
+        XCTAssertEqual(snapshot.exits(mode: .rule, targets: targets, main: "Main"), [.init(node: "HK", groups: ["Main", "AI"]), .init(node: "JP", groups: ["Video"]), .init(node: "DIRECT", groups: [])])
+        XCTAssertEqual(snapshot.exits(mode: .global, targets: targets, main: "Main").map(\.node), ["HK"])
+        XCTAssertEqual(snapshot.exits(mode: .global, targets: targets, main: "Home").map(\.node), ["DIRECT"])
+        XCTAssertEqual(snapshot.exits(mode: .direct, targets: targets, main: nil).map(\.node), ["DIRECT"])
+    }
+    func testLooking() async throws {
+        let report = await ExitReport.look(Demo(), "香港 01")
+        XCTAssertEqual(report?.ip, "198.51.100.1"); XCTAssertEqual(report?.score, 90)
+    }
+}
+
 final class HomeWidgetTests: XCTestCase {
     func testSmallWidgetsFillHalfRows() {
         let (places, rows) = HomeWidget.places([.small, .medium, .small, .large, .small])

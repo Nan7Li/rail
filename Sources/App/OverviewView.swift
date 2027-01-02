@@ -166,14 +166,14 @@ extension HomeWidget.Kind {
     var title: String {
         switch self {
         case .power: L("連接"); case .route: L("目前路線"); case .speed: L("網速"); case .mode: L("模式"); case .group: L("代理組"); case .delay: L("節點延遲")
-        case .requests: L("請求"); case .tailscale: "Tailscale"; case .profile: L("配置"); case .core: L("內核狀態"); case .exit: L("出口資訊"); case .usage: L("流量統計"); case .dns: L("DNS 監控"); case .nodes: L("節點監控"); case .tools: L("常用工具")
+        case .requests: L("請求"); case .tailscale: "Tailscale"; case .profile: L("配置"); case .core: L("內核狀態"); case .exit: L("出口與純淨度"); case .usage: L("流量統計"); case .dns: L("DNS 監控"); case .nodes: L("節點監控"); case .tools: L("常用工具")
         }
     }
     var hint: String {
         switch self {
         case .power: L("連接或斷開 VPN，切換規則、全局和直連。"); case .route: L("流量經過哪些代理組和節點。有流量時，列車才會開動。"); case .speed: L("即時的下載和上傳速度。"); case .mode: L("切換規則、全局和直連。")
         case .group: L("查看和切換一個代理組的節點，可以加入多個。"); case .delay: L("目前節點的延遲，點一下重新測速。"); case .requests: L("目前的連線，以及代理、直連和攔截各佔多少。")
-        case .tailscale: L("在線的裝置。"); case .profile: L("正在使用的配置和剩餘流量。"); case .core: L("內核的記憶體、運行時間和狀態。"); case .exit: L("目前出口的 IP、地區和營運商。會向 ipify.org 和 ipinfo.io 查詢。"); case .usage: L("今日、本月和累計用了多少流量。")
+        case .tailscale: L("在線的裝置。"); case .profile: L("正在使用的配置和剩餘流量。"); case .core: L("內核的記憶體、運行時間和狀態。"); case .exit: L("網站看到的 IP：家寬還是機房，有多純淨。分流用到的每個出口各一行，點一下看全部。會向 ip.net.coffee 查詢。"); case .usage: L("今日、本月和累計用了多少流量。")
         case .dns: L("DNS 查詢、緩存命中和響應時間，只計算首頁打開時的查詢。"); case .nodes: L("你選擇的幾個節點的延遲和狀態。"); case .tools: L("直接打開抓包、診斷、測試和日誌。")
         }
     }

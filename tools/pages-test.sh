@@ -21,6 +21,8 @@ for page in home proxies profiles more $(sed -n "s/^    case \(requests, .*\)/\1
 done
 pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab profiles -demo -scan YES | awk '{print $2}'); sleep 4
 if kill -0 "$pid" 2>/dev/null; then echo "scanner opens"; else echo "error: the scanner closed the app"; bad=1; fi
+pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab home -demo -exits YES | awk '{print $2}'); sleep 4
+if kill -0 "$pid" 2>/dev/null; then echo "exits open"; else echo "error: the exits closed the app"; bad=1; fi
 for mode in global direct; do
   pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab proxies -demo -mode $mode | awk '{print $2}'); sleep 2.5
   if kill -0 "$pid" 2>/dev/null; then echo "$mode mode opens"; else echo "error: $mode mode closed the app"; bad=1; fi

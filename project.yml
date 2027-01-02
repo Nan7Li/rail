@@ -16,7 +16,7 @@ targets:
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleLocalizations: [zh-Hant, zh-Hans, en]
         CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "8"
+        CFBundleVersion: "9"
         UILaunchScreen: {}
         NSCameraUsageDescription: 用來掃描節點和訂閱的二維碼。
         CADisableMinimumFrameDurationOnPhone: true
@@ -54,7 +54,7 @@ targets:
       properties:
         CFBundleDisplayName: Rail
         CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "8"
+        CFBundleVersion: "9"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider

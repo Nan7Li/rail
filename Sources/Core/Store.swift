@@ -12,7 +12,11 @@ final class Store {
     private(set) var version = ""
     private(set) var config: CoreConfig?
     private(set) var snapshot = ProxySnapshot()
-    private(set) var rules: [Rule] = []
+    private(set) var rules: [Rule] = [] {
+        didSet { var seen: Set<String> = []; ruleTargets = rules.map(\.proxy).filter { seen.insert($0).inserted } }
+    }
+    /// Where the rules lead, each once.
+    private(set) var ruleTargets: [String] = []
     private(set) var providers: [RuleProvider] = []
     private(set) var updating: Set<String> = []
 
@@ -45,6 +49,12 @@ final class Store {
     private(set) var progress: (done: Int, total: Int)?
     /// The last thing that went wrong; the main view shows it once.
     var problem: String?
+
+    /// What the internet sees of each node, as far as it was asked for.
+    private(set) var exits: [String: ExitReport] = [:]
+    private(set) var lookingAt: Set<String> = []
+    private(set) var lookedAt: [String: Date] = [:]
+    private var exitRound = 0
 
     var tests = DelayTest()
     private var live: Task<Void, Never>?
@@ -90,6 +100,7 @@ final class Store {
         live?.cancel(); live = nil
         logTask?.cancel(); logTask = nil
         stopTesting()
+        exitRound += 1; lookingAt = []
     }
 
     func retry() { stop(); start() }
@@ -98,6 +109,7 @@ final class Store {
     func end() {
         stop()
         status = .stopped
+        forgetExits()
         (history, peak, total, memory) = ([], Traffic(up: 0, down: 0), nil, nil)
         (latest, connections, moving) = ([], [], [])
     }
@@ -262,6 +274,7 @@ final class Store {
     func load(_ payload: String) async throws {
         try await api.load(payload)
         measured = [:]
+        forgetExits()
         if isOnline { try await load() }
     }
 
@@ -275,6 +288,37 @@ final class Store {
             try await api.updateRuleProvider(provider.name)
             providers = try await api.ruleProviders()
             rules = try await api.rules()
+        }
+    }
+
+    // MARK: Exits
+
+    private func forgetExits() { exitRound += 1; (exits, lookingAt, lookedAt) = ([:], [], [:]) }
+
+    /// Asks for what is not known yet or is old. Three at a time, because each is a connection of its own.
+    func lookAtExits(_ nodes: [String], again: Bool = false) {
+        guard isOnline else { return }
+        let due = nodes.filter { node in
+            if lookingAt.contains(node) { return false }
+            guard !again, let at = lookedAt[node] else { return true }
+            // The phone's own address changes with the network it is in.
+            return Date.now.timeIntervalSince(at) > (exits[node]?.score == nil ? 60 : node == "DIRECT" ? 300 : 1800)
+        }
+        guard !due.isEmpty else { return }
+        lookingAt.formUnion(due)
+        let (api, round) = (api, exitRound)
+        Task {
+            await withTaskGroup(of: (String, ExitReport?).self) { group in
+                var rest = due[...]
+                for _ in 0..<3 { if let node = rest.popFirst() { group.addTask { (node, await ExitReport.look(api, node)) } } }
+                while let (node, report) = await group.next() {
+                    // Another configuration or no VPN any more: the answer is of no use.
+                    guard round == exitRound else { group.cancelAll(); return }
+                    lookingAt.remove(node)
+                    (exits[node], lookedAt[node]) = (report, .now)
+                    if let next = rest.popFirst() { group.addTask { (next, await ExitReport.look(api, next)) } }
+                }
+            }
         }
     }
 

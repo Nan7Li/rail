@@ -113,7 +113,9 @@ private struct Train: View {
     var body: some View {
         TrainShape().fill(Style.text, style: FillStyle(eoFill: true)).frame(width: width, height: 9)
             .offset(x: (there ? to : from) - width / 2, y: 6)
-            .onAppear { withAnimation((returns ? Animation.easeInOut(duration: 0.9) : .linear(duration: 2.8)).repeatForever(autoreverses: returns)) { there = true } }
+            // Only for the train: `withAnimation` would also carry away whatever else moves at that moment, for ever.
+            .animation((returns ? Animation.easeInOut(duration: 0.9) : .linear(duration: 2.8)).repeatForever(autoreverses: returns), value: there)
+            .onAppear { there = true }
             .accessibilityHidden(true)
     }
 }
@@ -184,7 +186,8 @@ struct RailYard<Side: View>: View {
                             Text(line.node).font(.footnote).foregroundStyle(line.failed ? Style.bad : Style.quiet).lineLimit(1).truncationMode(.middle).contentTransition(.opacity)
                         }
                         Spacer(minLength: 0)
-                        state(line.group)
+                        // A steady width, so that the names are not cut anew with every delay.
+                        state(line.group).frame(minWidth: 68, alignment: .trailing)
                     }
                     .frame(width: max(0, box.size.width - track.end - 14), height: track.row, alignment: .leading)
                     .offset(x: track.end + 14, y: track.row * CGFloat(index))
@@ -263,12 +266,13 @@ private struct YardTrain: View {
     var body: some View {
         TrainShape().fill(Style.text, style: FillStyle(eoFill: true)).frame(width: 20, height: 8)
             .modifier(Along(points: points, share: there ? 1 : 0))
+            .animation((returns ? Animation.easeInOut(duration: 1) : .linear(duration: 2.6)).repeatForever(autoreverses: returns), value: there)
             .opacity(left ? 1 : 0)
             .task {
                 try? await Task.sleep(for: .seconds(wait))
                 guard !Task.isCancelled else { return }
                 left = true
-                withAnimation((returns ? Animation.easeInOut(duration: 1) : .linear(duration: 2.6)).repeatForever(autoreverses: returns)) { there = true }
+                there = true
             }
             .accessibilityHidden(true)
     }

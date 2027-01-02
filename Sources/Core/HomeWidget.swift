@@ -8,9 +8,9 @@ struct HomeWidget: Codable, Equatable, Identifiable, Sendable {
         case power, route, speed, delay, requests, core, exit, usage, dns, nodes, group, mode, tailscale, profile, tools
         var sizes: [Size] {
             switch self {
-            case .power, .delay, .core, .exit, .usage, .dns, .mode, .tailscale, .profile: [.small, .medium]
+            case .power, .delay, .core, .usage, .dns, .mode, .tailscale, .profile: [.small, .medium]
             case .tools: [.medium]
-            case .speed, .group, .requests: [.small, .medium, .large]
+            case .speed, .group, .requests, .exit: [.small, .medium, .large]
             case .route, .nodes: [.medium, .large]
             }
         }
@@ -24,7 +24,7 @@ struct HomeWidget: Codable, Equatable, Identifiable, Sendable {
     var nodes: [String]?
 
     static var standard: [HomeWidget] {
-        [.init(kind: .power, size: .medium), .init(kind: .route, size: .large), .init(kind: .speed, size: .medium), .init(kind: .delay, size: .small),
+        [.init(kind: .power, size: .medium), .init(kind: .route, size: .large), .init(kind: .exit, size: .medium), .init(kind: .speed, size: .medium), .init(kind: .delay, size: .small),
          .init(kind: .requests, size: .small), .init(kind: .usage, size: .medium), .init(kind: .core, size: .small), .init(kind: .dns, size: .small)]
     }
 

@@ -86,6 +86,11 @@ actor Demo: Controlling {
         try await Task.sleep(for: .milliseconds(400))
         let home = node == "DIRECT"
         if url.contains("api6") { throw ControllerError.refused(400, "no IPv6") }
+        if url.contains("net.coffee") {
+            let number = home ? 0 : 1 + (Self.nodes.firstIndex { $0.0 == node } ?? 0)
+            if url.contains("trace") { return Fetched(status: 200, ms: 88, body: "ip=\(home ? "203.0.113.24" : "198.51.100.\(number)")\n") }
+            return Fetched(status: 200, ms: 120, body: #"{"isResidential": \#(number % 3 == 0), "asOrganization": "Example Network", "countryCode": "\#(home ? "cn" : number % 2 == 0 ? "hk" : "jp")", "asn": 64500, "trust_score": \#(97 - number * 7 % 60)}"#)
+        }
         if url.contains("trace") { return Fetched(status: 200, ms: 88, body: "ip=\(home ? "203.0.113.24" : "198.51.100.7")\nloc=\(home ? "CN" : "JP")\ncolo=\(home ? "HKG" : "NRT")\n") }
         if url.contains("ipinfo") { return Fetched(status: 200, ms: 120, body: #"{"ip":"198.51.100.7","city":"Tokyo","country":"\#(home ? "CN" : "JP")","org":"AS64500 Example Network"}"#) }
         return Fetched(status: 200, ms: 90, body: home ? "203.0.113.24" : "198.51.100.7")

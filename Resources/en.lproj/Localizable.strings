@@ -483,7 +483,6 @@
 "你加入和移動過的小組件會換回原來的樣子。" = "Widgets you added or moved go back to how they were.";
 "選擇節點" = "Choose nodes";
 "內核狀態" = "Core status";
-"出口資訊" = "Exit";
 "流量統計" = "Data used";
 "DNS 監控" = "DNS monitor";
 "節點監控" = "Node monitor";
@@ -491,7 +490,6 @@
 "流量經過哪些代理組和節點。有流量時，列車才會開動。" = "The groups and nodes your traffic takes. The train runs only while there is traffic.";
 "目前的連線，以及代理、直連和攔截各佔多少。" = "Open connections, and how many are proxied, direct or blocked.";
 "內核的記憶體、運行時間和狀態。" = "Memory, uptime and state of the core.";
-"目前出口的 IP、地區和營運商。會向 ipify.org 和 ipinfo.io 查詢。" = "IP, place and provider of the current exit. Asks ipify.org and ipinfo.io.";
 "今日、本月和累計用了多少流量。" = "Data used today, this month and in total.";
 "DNS 查詢、緩存命中和響應時間，只計算首頁打開時的查詢。" = "DNS queries, cache hits and response time, counted while the home page is open.";
 "你選擇的幾個節點的延遲和狀態。" = "Delay and state of the nodes you choose.";
@@ -661,3 +659,18 @@
 "要有配置才能連接。只用這些節點的話，選「加入並建立配置」。" = "Connecting needs a profile. To use only these nodes, choose “Add and create a profile”.";
 "找到的節點" = "Nodes found";
 "這是訂閱的二維碼，請到「配置」頁掃描。" = "This is the QR code of a subscription. Scan it on the Profiles page.";
+"家寬" = "Home";
+"行動網絡" = "Mobile";
+"機房" = "Data center";
+"未知" = "Unknown";
+"極度純淨" = "Spotless";
+"純淨" = "Clean";
+"有風險" = "Risky";
+"高風險" = "High risk";
+"純淨度" = "Cleanliness";
+"出口與純淨度" = "Exits";
+"查不到純淨度" = "Cleanliness unknown";
+"重新查詢" = "Check again";
+"被標記為" = "Marked as";
+"只列出規則現在會用到的出口。資料來自 ip.net.coffee，由各個節點自己查詢，只供參考。純淨度滿分 100，越高越好。" = "Only the exits your rules use now. Data comes from ip.net.coffee, asked through each node, and is an estimate. Cleanliness goes up to 100; higher is better.";
+"網站看到的 IP：家寬還是機房，有多純淨。分流用到的每個出口各一行，點一下看全部。會向 ip.net.coffee 查詢。" = "The IP that sites see: home line or data center, and how clean it is. One line for each exit your rules use; tap for all. Asks ip.net.coffee.";

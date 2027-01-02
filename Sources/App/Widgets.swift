@@ -37,7 +37,7 @@ struct WidgetView: View {
     }
 }
 
-private extension Store {
+extension Store {
     /// The group that catches everything no other rule matched.
     var mainGroup: Proxy? {
         let groups = snapshot.visibleGroups(mode: config?.runMode), last = rules.last { $0.type == "Match" }?.proxy
@@ -191,12 +191,14 @@ private struct RouteWidget: View {
     var body: some View {
         Button { if session.mode != .direct { session.tab = .proxies } } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack {
                     Text(L("目前路線")).font(.headline).foregroundStyle(Style.text)
                     Spacer()
-                    if size == .large { if !store.moving.isEmpty { Pill(text: L("有流量"), color: Style.good).transition(.opacity) } }
+                    if size == .large { Pill(text: L("有流量"), color: Style.good).opacity(store.moving.isEmpty ? 0 : 1).accessibilityHidden(store.moving.isEmpty) }
                     else if let node = store.mainNode, store.isOnline { DelayLabel(delay: store.delay(of: node), busy: store.testing.contains(node)) }
                 }
+                // Always as high, whatever stands on the right: the route below would move with it.
+                .frame(height: 26)
                 if size == .large { GroupYard().padding(.top, 10) } else {
                     Spacer(minLength: 8)
                     GroupRoute(group: store.isOnline ? store.mainGroup?.name : nil)
@@ -539,38 +541,6 @@ private struct NodeSheet: View {
                 }
             }
             .settings(name)
-        }
-    }
-}
-
-private struct ExitWidget: View {
-    @Environment(Store.self) private var store
-    @Environment(\.isShown) private var shown
-    @State private var exit: Exit?
-    @State private var found: String?
-    @State private var run = 0
-    let size: HomeWidget.Size
-    var body: some View {
-        let node = store.isOnline ? store.mainNode : nil
-        Button { found = nil; run += 1 } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack { Image(systemName: "globe.asia.australia.fill").font(.title2).foregroundStyle(node == nil ? Style.faint : Style.info); Spacer(); if node != nil, found != node { ProgressView().controlSize(.small) } }
-                Spacer(minLength: 0)
-                Text(exit?.place ?? (node == nil ? L("未連接") : found == node ? L("查不到") : L("正在查詢"))).font(size == .small ? .headline : .title3.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.8)
-                Text(exit?.v4 ?? exit?.v6 ?? "—").font(.footnote.monospacedDigit()).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.7)
-                if size == .small { Text(exit?.owner ?? " ").font(.caption).foregroundStyle(Style.quiet).lineLimit(1) } else {
-                    HStack { Text(exit?.owner ?? "—").lineLimit(1); Spacer(); Text(node.flatMap { store.snapshot.nodes[$0]?.type } ?? "") }.font(.footnote).foregroundStyle(Style.quiet)
-                }
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain).disabled(node == nil).accessibilityElement(children: .combine)
-        .task(id: "\(node ?? "") \(run) \(shown)") {
-            guard shown else { return }
-            guard let node else { exit = nil; found = nil; return }
-            guard found != node else { return }
-            let new = await Exit.look(store.api, node)
-            if !Task.isCancelled { exit = new; found = node }
         }
     }
 }
