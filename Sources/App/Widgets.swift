@@ -216,10 +216,9 @@ private struct GroupYard: View {
     var body: some View {
         let all = store.snapshot.visibleGroups(mode: store.config?.runMode).filter { !GroupLook.isRegion($0.name) }
         let groups = store.isOnline ? Array(([store.mainGroup].compactMap { $0 } + all.filter { $0.name != store.mainGroup?.name }).prefix(Self.most)) : []
-        RailYard(lines: groups.map(line), off: !store.isOnline) { group in
+        RailYard(lines: groups.map(line), off: !store.isOnline, empty: store.isOnline ? L("現在是直連模式") : L("連接後會在這裡顯示。")) { group in
             if let group = store.snapshot.nodes[group] { GroupState(group: group) }
         }
-        .overlay { if groups.isEmpty { Text(store.isOnline ? L("現在是直連模式") : L("連接後會在這裡顯示。")).font(.footnote).foregroundStyle(Style.quiet) } }
     }
     private func line(_ group: Proxy) -> YardLine {
         let node = store.snapshot.route(from: group.name).last ?? group.name

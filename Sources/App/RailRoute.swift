@@ -153,6 +153,8 @@ struct YardLine: Equatable, Identifiable { var group: String; var node: String; 
 struct RailYard<Side: View>: View {
     let lines: [YardLine]
     let off: Bool
+    /// Why there are no lines. Grey rails without names stand in for them.
+    let empty: String
     @ViewBuilder let state: (String) -> Side
 
     @Environment(\.accessibilityReduceMotion) private var still
@@ -160,17 +162,20 @@ struct RailYard<Side: View>: View {
 
     var body: some View {
         GeometryReader { box in
-            let track = Yard(size: box.size, count: max(1, lines.count))
+            let track = Yard(size: box.size, count: lines.isEmpty ? off ? 3 : 1 : lines.count)
             ZStack(alignment: .topLeading) {
                 YardTrack(track: track, lines: lines, off: off)
                 if shown, !still {
                     ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                         if line.motion == .moving || line.motion == .testing {
-                            YardTrain(points: track.points(index), returns: line.motion == .testing).id("\(line.motion) \(index) \(lines.count)").transition(.opacity)
+                            YardTrain(points: track.points(index), returns: line.motion == .testing, wait: Double(index) * 0.52).id("\(line.motion) \(index) \(lines.count)").transition(.opacity)
                         }
                     }
                 }
                 Text("iPhone").font(.caption).foregroundStyle(Style.quiet).fixedSize().position(x: track.start.x + 12, y: track.start.y + 19)
+                if lines.isEmpty {
+                    Text(empty).font(.footnote).foregroundStyle(Style.quiet).frame(width: max(0, box.size.width - track.end - 14), height: box.size.height, alignment: .leading).offset(x: track.end + 14)
+                }
                 ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 1) {
@@ -229,8 +234,10 @@ private struct YardTrack: View {
             }
             // Quiet branches first, so that the busy ones lie on top where they meet.
             for index in lines.indices.sorted(by: { busy($0) ? false : busy($1) }) { rails(track.branch(index), lines[index].failed ? Style.bad.opacity(0.6) : busy(index) ? Style.fill : Style.fill.opacity(0.4)) }
+            if lines.isEmpty { for index in 0..<track.count { rails(track.branch(index), Style.faint) } }
             rails(trunk, off || lines.isEmpty ? Style.faint : Style.fill)
             station(context, track.start, off ? Style.faint : Style.fill, false)
+            if lines.isEmpty { for index in 0..<track.count { station(context, CGPoint(x: track.end, y: track.y(index)), Style.faint, false) } }
             for index in lines.indices { station(context, CGPoint(x: track.end, y: track.y(index)), lines[index].failed ? Style.bad : Style.fill, lines[index].failed) }
         }
         .accessibilityHidden(true)
@@ -247,11 +254,20 @@ private struct YardTrack: View {
 private struct YardTrain: View {
     let points: [CGPoint]
     let returns: Bool
+    /// Trains leave one after another, so that they do not lie on each other on the common line.
+    let wait: Double
     @State private var there = false
+    @State private var left = false
     var body: some View {
         TrainShape().fill(Style.text, style: FillStyle(eoFill: true)).frame(width: 20, height: 8)
             .modifier(Along(points: points, share: there ? 1 : 0))
-            .onAppear { withAnimation((returns ? Animation.easeInOut(duration: 1) : .linear(duration: 2.6)).repeatForever(autoreverses: returns)) { there = true } }
+            .opacity(left ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                left = true
+                withAnimation((returns ? Animation.easeInOut(duration: 1) : .linear(duration: 2.6)).repeatForever(autoreverses: returns)) { there = true }
+            }
             .accessibilityHidden(true)
     }
 }

@@ -117,7 +117,8 @@ struct NodeTile: View, Equatable {
     @MainActor init(store: Store, name: String, chosen: Bool, onPage: Bool = false) {
         let info = store.snapshot.nodes[name]
         self.name = name; self.chosen = chosen; self.onPage = onPage
-        detail = info?.now ?? info?.type ?? ""
+        // The long names do not fit beside the delay.
+        detail = info?.now ?? (info?.type).map { $0.replacingOccurrences(of: "Shadowsocks", with: "SS") } ?? ""
         delay = store.delay(of: name)
         tested = info?.isBuiltIn != true || info?.type == "Direct"
         busy = store.testing.contains(name)
