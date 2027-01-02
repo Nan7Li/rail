@@ -4,6 +4,7 @@ import SwiftUI
 struct OverviewView: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
+    @Environment(Library.self) private var library
     @Environment(\.accessibilityReduceMotion) private var still
     @AppStorage("widgets") private var saved = Data()
     @State private var widgets: [HomeWidget] = []
@@ -13,12 +14,24 @@ struct OverviewView: View {
     @State private var watching: HomeWidget?
     @State private var resetting = false
     @State private var shown = true
+    @State private var subscribing = false
+    @State private var scanning = false
+
+    /// No profile yet: the home page is a place to add one, not an empty route map.
+    private var starting: Bool { library.selected == nil && !editing }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    WidgetGrid { ForEach(widgets) { tile($0) } }
+                    if starting {
+                        if let power = widgets.first(where: { $0.kind == .power }) {
+                            WidgetGrid { tile(power) }
+                        }
+                        startCard
+                    } else {
+                        WidgetGrid { ForEach(widgets) { tile($0) } }
+                    }
                     Button(editing ? L("完成") : L("編輯")) { edit(!editing) }
                         .font(.subheadline.weight(.medium)).foregroundStyle(Style.text).buttonStyle(.plain)
                         .padding(.horizontal, 20).frame(height: 40).glass()
@@ -33,6 +46,8 @@ struct OverviewView: View {
             .onDisappear { shown = false }
             .controlBar(hidden: editing)
             .background(Style.page.ignoresSafeArea())
+            .sheet(isPresented: $subscribing) { AddProfile() }
+            .background { Color.clear.scanner($scanning) }
             .navigationTitle("Rail")
             .toolbar {
                 if editing {
@@ -57,6 +72,26 @@ struct OverviewView: View {
     private func load() {
         if let stored { if stored != widgets { widgets = stored } } else if widgets.isEmpty { widgets = HomeWidget.standard }
     }
+    private var startCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L("先加入訂閱")).font(.title2.weight(.semibold)).foregroundStyle(Style.text)
+            Text(L("有了訂閱，這裡才會顯示路線、節點和流量。")).font(.subheadline).foregroundStyle(Style.quiet)
+            Button { subscribing = true } label: {
+                Text(L("新增訂閱")).font(.headline).foregroundStyle(Style.sign).frame(maxWidth: .infinity).frame(height: 50)
+                    .background(Style.accentDeep, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            Button { scanning = true } label: {
+                Label(L("掃描二維碼"), systemImage: "qrcode.viewfinder").font(.headline).foregroundStyle(Style.accent).frame(maxWidth: .infinity).frame(height: 50)
+                    .background(Style.fill.opacity(0.14), in: .capsule)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(WidgetView.corner)
+    }
+
     private func edit(_ on: Bool) { withAnimation(.snappy) { editing = on } }
     private func remove(_ widget: HomeWidget) { withAnimation(.snappy) { widgets.removeAll { $0.id == widget.id } } }
     private func change(_ id: UUID, _ action: (inout HomeWidget) -> Void) {

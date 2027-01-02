@@ -203,7 +203,6 @@
 "檢查" = "Check";
 "可以使用：{0} 個節點，{1} 個代理組，{2} 條規則" = "Works: {0} nodes, {1} groups, {2} rules";
 "訂閱" = "Subscription";
-"還沒有訂閱，按右上角的加號加入。" = "No subscriptions yet. Tap the plus to add one.";
 "用這些節點建立配置" = "Make a profile from these nodes";
 "我的節點" = "My nodes";
 "全局覆寫" = "Global overrides";
@@ -675,3 +674,7 @@
 "被標記為" = "Marked as";
 "只列出規則現在會用到的出口。資料來自 ip.net.coffee，由各個節點自己查詢，只供參考。純淨度滿分 100，越高越好。" = "Only the exits your rules use now. Data comes from ip.net.coffee, asked through each node, and is an estimate. Cleanliness goes up to 100; higher is better.";
 "網站看到的 IP：家寬還是機房，有多純淨。分流用到的每個出口各一行，點一下看全部。會向 ip.net.coffee 查詢。" = "The IP that sites see: home line or data center, and how clean it is. One line for each exit your rules use; tap for all. Asks ip.net.coffee.";
+"先加入訂閱" = "Add a subscription first";
+"有了訂閱，這裡才會顯示路線、節點和流量。" = "After you add a subscription, this page shows the route, nodes, and traffic.";
+"還沒有訂閱" = "No subscriptions yet";
+"加入訂閱連結，或掃描二維碼。" = "Add a subscription link, or scan a QR code.";

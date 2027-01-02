@@ -131,14 +131,23 @@ private struct PowerWidget: View {
             Text(subtitle).font(size == .small ? .footnote : .subheadline).foregroundStyle(Style.quiet).lineLimit(size == .small ? 1 : 2)
         }
     }
-    private var button: some View {
-        let side: CGFloat = size == .small ? 52 : 64
-        return Button { Task { await session.toggle() } } label: {
-            Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(.title2.weight(.medium)) } }
-                .foregroundStyle(session.isOn ? Style.sign : Style.accent).frame(width: side, height: side)
-                .background(session.isOn ? Style.accentDeep : Style.fill.opacity(0.16), in: .circle)
+    @ViewBuilder private var button: some View {
+        if library.selected == nil, !session.isOn, !session.isWorking, !session.vpn.isBusy {
+            Button { session.tab = .profiles } label: {
+                Text(L("加入訂閱")).font(.subheadline.weight(.semibold)).foregroundStyle(Style.sign)
+                    .padding(.horizontal, 14).frame(height: size == .small ? 36 : 40)
+                    .background(Style.accentDeep, in: .capsule)
+            }
+            .buttonStyle(.plain)
+        } else {
+            let side: CGFloat = size == .small ? 52 : 64
+            Button { Task { await session.toggle() } } label: {
+                Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(.title2.weight(.medium)) } }
+                    .foregroundStyle(session.isOn ? Style.sign : Style.accent).frame(width: side, height: side)
+                    .background(session.isOn ? Style.accentDeep : Style.fill.opacity(0.16), in: .circle)
+            }
+            .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : L("連接"))
         }
-        .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : library.selected == nil ? L("加入訂閱") : L("連接"))
     }
     private var title: String {
         if session.isWorking || session.vpn.isBusy { return L("處理中") }
@@ -149,7 +158,7 @@ private struct PowerWidget: View {
     private var subtitle: String {
         if case .offline(let reason) = store.status { return reason }
         if store.isOnline, let node = store.mainNode, size != .small { return [library.selected?.name, node].compactMap { $0 }.joined(separator: " · ") }
-        return library.selected?.name ?? L("先到「配置」加入訂閱")
+        return library.selected?.name ?? L("先加入訂閱")
     }
 }
 

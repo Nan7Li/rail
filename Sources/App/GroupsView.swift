@@ -14,6 +14,7 @@ struct GroupsView: View {
     @State private var kind = Kind.service
     @State private var asked: String?
     @State private var search = ""
+    @State private var adding = false
     private let columns = [GridItem(.flexible(), spacing: Space.gap), GridItem(.flexible(), spacing: Space.gap)]
 
     var body: some View {
@@ -36,6 +37,7 @@ struct GroupsView: View {
                 TestAllButton()
             }
             .refreshable { await store.refresh() }
+            .sheet(isPresented: $adding) { AddProfile() }
         }
         .accessibilityHidden(session.picking != nil)
         .nodeMenu($asked)
@@ -65,7 +67,15 @@ struct GroupsView: View {
     }
 
     private var empty: some View {
-        ContentUnavailableView(L("還沒有代理組"), systemImage: "point.topleft.down.to.point.bottomright.curvepath", description: Text(library.selected == nil ? L("先到「配置」加入訂閱") : L("連接後會在這裡顯示。")))
+        ContentUnavailableView {
+            Label(L("還沒有代理組"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+        } description: {
+            Text(library.selected == nil ? L("先加入訂閱") : L("連接後會在這裡顯示。"))
+        } actions: {
+            if library.selected == nil {
+                Button(L("新增訂閱")) { adding = true }.buttonStyle(.borderedProminent).tint(Style.accentDeep)
+            }
+        }
     }
 
     private func cards(_ groups: [Proxy]) -> some View {

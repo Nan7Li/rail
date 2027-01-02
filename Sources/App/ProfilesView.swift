@@ -16,7 +16,17 @@ struct ProfilesView: View {
             List {
                 Section(L("訂閱")) {
                     ForEach(library.profiles) { row($0) }
-                    if library.profiles.isEmpty { Text(L("還沒有訂閱，按右上角的加號加入。")).font(.subheadline).foregroundStyle(Style.quiet) }
+                    if library.profiles.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(L("還沒有訂閱")).font(.headline).foregroundStyle(Style.text)
+                            Text(L("加入訂閱連結，或掃描二維碼。")).font(.subheadline).foregroundStyle(Style.quiet)
+                            HStack(spacing: 10) {
+                                Button(L("新增訂閱")) { adding = true }.buttonStyle(.borderedProminent).tint(Style.accentDeep)
+                                Button(L("掃描二維碼")) { scanning = true }.buttonStyle(.bordered)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
                 }
                 Section {
                     ForEach(library.manualNodes, id: \.name) { node in
@@ -93,7 +103,7 @@ struct ProfilesView: View {
     }
 }
 
-private struct AddProfile: View {
+struct AddProfile: View {
     @Environment(Library.self) private var library
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
