@@ -452,6 +452,9 @@ struct DNSLogView: View {
         List {
             if !store.isOnline { Text(L("先連接 VPN。")).foregroundStyle(Style.quiet) }
             else if shown.isEmpty { Text(entries.isEmpty ? L("等待 DNS 查詢…") : L("沒有符合的記錄")).foregroundStyle(Style.quiet) }
+            if store.isOnline, entries.isEmpty, !paused {
+                Text(L("走代理的網站由節點那邊查詢 DNS，不會出現在這裡。這裡只有 Rail 自己查詢的域名，例如直連的網站和節點的伺服器。")).font(.footnote).foregroundStyle(Style.quiet)
+            }
             ForEach(shown) { entry in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
