@@ -157,7 +157,7 @@ private struct ModeBar: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     var body: some View {
-        SegmentBar(items: [RunMode.rule, .global, .direct].map { (value: $0, title: $0.title) }, chosen: store.config?.runMode ?? session.settings.mode) { mode in Task { await session.set(.mode(mode)) } }
+        SegmentBar(items: [RunMode.rule, .global, .direct].map { (value: $0, title: $0.title) }, chosen: session.mode) { mode in Task { await session.set(.mode(mode)) } }
             .disabled(session.isWorking).accessibilityLabel(L("模式"))
     }
 }
@@ -168,7 +168,7 @@ private struct ModeWidget: View {
     let size: HomeWidget.Size
     private static let modes: [(RunMode, String)] = [(.rule, "arrow.triangle.branch"), (.global, "globe"), (.direct, "arrow.right")]
     var body: some View {
-        let now = store.config?.runMode ?? session.settings.mode
+        let now = session.mode
         let layout = size == .small ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: Space.tile))
         layout {
             ForEach(Self.modes, id: \.0) { mode, symbol in
@@ -189,7 +189,7 @@ private struct RouteWidget: View {
     @Environment(Store.self) private var store
     let size: HomeWidget.Size
     var body: some View {
-        Button { session.tab = .proxies } label: {
+        Button { if session.mode != .direct { session.tab = .proxies } } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(L("目前路線")).font(.headline).foregroundStyle(Style.text)

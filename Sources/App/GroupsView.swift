@@ -20,8 +20,10 @@ struct GroupsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    SegmentBar(items: Kind.allCases.map { (value: $0, title: $0.title) }, chosen: kind) { kind = $0 }.accessibilityLabel(L("分類"))
-                    if groups.isEmpty { empty } else if kind == .nodes { nodes } else { cards(groups) }
+                    if store.config?.runMode == .global, let global = groups.first { GlobalView(global: global, asked: $asked) } else {
+                        SegmentBar(items: Kind.allCases.map { (value: $0, title: $0.title) }, chosen: kind) { kind = $0 }.accessibilityLabel(L("分類"))
+                        if groups.isEmpty { empty } else if kind == .nodes { nodes } else { cards(groups) }
+                    }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
                 .animation(still ? nil : .smooth(duration: 0.25), value: kind)
@@ -61,12 +63,8 @@ struct GroupsView: View {
         session.picking = name
     }
 
-    @ViewBuilder private var empty: some View {
-        if store.config?.runMode == .direct {
-            ContentUnavailableView(L("現在是直連模式"), systemImage: "arrow.right", description: Text(L("所有連線都不經過節點。")))
-        } else {
-            ContentUnavailableView(L("還沒有代理組"), systemImage: "point.topleft.down.to.point.bottomright.curvepath", description: Text(L("連接後會在這裡顯示。")))
-        }
+    private var empty: some View {
+        ContentUnavailableView(L("還沒有代理組"), systemImage: "point.topleft.down.to.point.bottomright.curvepath", description: Text(L("連接後會在這裡顯示。")))
     }
 
     private func cards(_ groups: [Proxy]) -> some View {

@@ -67,14 +67,18 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(snapshot.route(from: "A"), ["A", "B"])
     }
 
-    func testProviderNodesAndOrder() {
+    func testProviderNodesAndOrder() throws {
         let proxies = [
-            "GLOBAL": Proxy(name: "GLOBAL", type: "Selector", all: ["Z", "B"]), "Z": Proxy(name: "Z", type: "Selector", all: ["P", "Twice"]),
+            "GLOBAL": Proxy(name: "GLOBAL", type: "Selector", hidden: true, all: ["DIRECT", "REJECT", "Own", "Z", "B", "Hidden", "Own"]), "DIRECT": Proxy(name: "DIRECT", type: "Direct"), "REJECT": Proxy(name: "REJECT", type: "Reject"), "Own": Proxy(name: "Own", type: "Vless"), "Z": Proxy(name: "Z", type: "Selector", all: ["P", "Twice"]),
             "B": Proxy(name: "B", type: "Selector", all: ["P"]), "Hidden": Proxy(name: "Hidden", type: "Selector", hidden: true, all: []),
         ]
         func provider(_ name: String, _ nodes: [String]) -> ProxyProvider { ProxyProvider(name: name, vehicleType: "HTTP", proxies: nodes.map { Proxy(name: $0, type: "Vless") }) }
         let snapshot = ProxySnapshot(proxies: proxies, providers: [provider("one", ["P", "Twice"]), provider("two", ["Twice"])])
         XCTAssertEqual(snapshot.visibleGroups(mode: .rule).map(\.name), ["Z", "B"])
+        // The core marks its own GLOBAL as hidden; global mode still needs it.
+        let global = try XCTUnwrap(snapshot.visibleGroups(mode: .global).first)
+        XCTAssertEqual(global.name, "GLOBAL"); XCTAssertEqual(snapshot.visibleGroups(mode: .direct), [])
+        XCTAssertEqual(snapshot.members(of: global, groups: false), ["Own"]); XCTAssertEqual(snapshot.members(of: global, groups: true), ["Z", "B"])
         XCTAssertEqual(snapshot.nodes["P"]?.provider, "one")
         XCTAssertNil(snapshot.nodes["Twice"])
     }

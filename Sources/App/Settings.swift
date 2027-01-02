@@ -205,6 +205,10 @@ struct ConnectingView: View {
                 row(.automation, session.automation.failover.on || !session.automation.scenes.isEmpty ? L("開啟") : L("關閉"))
             } footer: { Text(L("自動連接會在有網絡時接上 VPN，要先手動連接過一次才能開啟。")) }
             Section {
+                // Also here, because the home page may be without it, and direct mode hides the proxy page.
+                Picker(L("模式"), selection: Binding { session.mode } set: { mode in Task { await session.set(.mode(mode)) } }) { ForEach(RunMode.allCases, id: \.self) { Text($0.title).tag($0) } }.disabled(session.isWorking)
+            } footer: { Text(L("直連時不需要選節點，「代理」頁會先收起來。")) }
+            Section {
                 row(.mode, session.settings.httpProxy == true ? L("HTTP 代理 + TUN") : "TUN")
                 row(.udp, session.settings.udpFallback?.rawValue.uppercased() ?? "")
                 row(.tls, FingerprintView.name(session.settings.fingerprint))

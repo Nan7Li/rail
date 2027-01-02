@@ -63,6 +63,14 @@ final class LiveTests: XCTestCase {
         do { try await core.load(#"{"rules":["MATCH,Nobody"]}"#); XCTFail("accepted") } catch { guard case .refused = error as? ControllerError else { return XCTFail("\(error)") } }
         let groups = try await core.proxies().visibleGroups(mode: .rule).map(\.all)
         XCTAssertEqual(groups, [["HK"]])
+        // In global mode the one node for everything can be chosen.
+        try await core.patch(.mode(.global))
+        var global = try await core.proxies().visibleGroups(mode: .global)
+        XCTAssertEqual(global.map(\.name), ["GLOBAL"])
+        try await core.select("HK", in: "GLOBAL")
+        global = try await core.proxies().visibleGroups(mode: .global)
+        XCTAssertEqual(global.first?.now, "HK")
+        try await core.patch(.mode(.rule))
     }
 
     func testFeatures() async throws {

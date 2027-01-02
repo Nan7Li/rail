@@ -2,7 +2,7 @@ import Foundation
 
 /// Made-up data, so the app can be tried without a core.
 actor Demo: Controlling {
-    private var current = CoreConfig(mode: "rule", port: 0, socksPort: 0, mixedPort: 7897, allowLan: true, ipv6: false, logLevel: "info", tun: .init(enable: true))
+    private var current = CoreConfig(mode: UserDefaults.standard.string(forKey: "mode") ?? "rule", port: 0, socksPort: 0, mixedPort: 7897, allowLan: true, ipv6: false, logLevel: "info", tun: .init(enable: true))
     // Launch arguments show a dead node, or a test that does not end.
     private var selected = ["默認代理": UserDefaults.standard.string(forKey: "node") ?? "香港 01", "流媒體": "日本 01", "AI 服務": "美國 01", "自動選擇": "香港 02", "香港": "香港 02", "日本": "日本 01", "美國": "美國 01", "新加坡": "新加坡 01", "廣告攔截": "REJECT", "GLOBAL": "默認代理"]
     private var closedIDs: Set<String> = []
@@ -47,6 +47,9 @@ actor Demo: Controlling {
         for region in ["香港", "日本", "美國", "新加坡"] { group(region, "URLTest", names.filter { $0.hasPrefix(region) }) }
         group("廣告攔截", "Selector", ["REJECT", "DIRECT"])
         group("GLOBAL", "Selector", ["默認代理", "流媒體", "AI 服務", "廣告攔截", "自動選擇", "香港", "日本", "美國", "新加坡", "DIRECT", "REJECT"] + names)
+        // As the core does it.
+        all["GLOBAL"]?.hidden = true
+        if all["GLOBAL"]?.now == nil { all["GLOBAL"]?.now = "DIRECT" }
         return ProxySnapshot(proxies: all, providers: [])
     }
 

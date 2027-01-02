@@ -31,6 +31,8 @@ final class Session {
     private(set) var isDemo = false
     private(set) var settings = CoreSettings()
     private(set) var isWorking = false
+    /// What the core does now, or will do once it is on.
+    var mode: RunMode { store.config?.runMode ?? settings.mode }
     var tab = AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .home
     /// The group whose nodes are open.
     var picking = UserDefaults.standard.string(forKey: "group")

@@ -292,7 +292,7 @@ final class Store {
 
     var allTestable: [String] {
         var seen: Set<String> = []
-        return snapshot.groups.filter { $0.name != "GLOBAL" }.flatMap { snapshot.testable(in: $0) }.filter { seen.insert($0).inserted }
+        return snapshot.groups.filter { $0.name != "GLOBAL" || config?.runMode == .global }.flatMap { snapshot.testable(in: $0) }.filter { seen.insert($0).inserted }
     }
 
     /// The fastest measured node of a group, or nil when nothing was measured.

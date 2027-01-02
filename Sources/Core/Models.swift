@@ -102,10 +102,10 @@ struct ProxySnapshot: Equatable, Sendable {
         }
         for (name, node) in found where !repeated.contains(name) { nodes[name] = node }
 
-        // GLOBAL lists everything in the order of the configuration file.
+        // GLOBAL lists everything in the order of the configuration file. The core hides its own one, but global mode is about nothing else.
         var order: [String: Int] = [:]
         for (index, name) in (proxies["GLOBAL"]?.all ?? []).enumerated() where order[name] == nil { order[name] = index }
-        groups = proxies.values.filter { $0.isGroup && $0.hidden != true }.sorted {
+        groups = proxies.values.filter { $0.isGroup && ($0.hidden != true || $0.name == "GLOBAL") }.sorted {
             (order[$0.name] ?? .max, $0.name) < (order[$1.name] ?? .max, $1.name)
         }
     }
@@ -123,6 +123,15 @@ struct ProxySnapshot: Equatable, Sendable {
         var route = [name], seen: Set = [name]
         while let next = nodes[route[route.count - 1]]?.now, !next.isEmpty, seen.insert(next).inserted { route.append(next) }
         return route
+    }
+
+    /// The nodes or the groups in a group, without DIRECT and the like.
+    func members(of group: Proxy, groups wanted: Bool) -> [String] {
+        var seen: Set<String> = []
+        return (group.all ?? []).filter { name in
+            let node = nodes[name]
+            return (node?.isGroup ?? false) == wanted && node?.isBuiltIn != true && node?.hidden != true && !name.hasPrefix("REJECT") && seen.insert(name).inserted
+        }
     }
 
     /// What can be tested inside a group: its real nodes, not other groups or REJECT.

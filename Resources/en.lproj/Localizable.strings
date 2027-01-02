@@ -87,7 +87,6 @@
 "測速全部" = "Test all";
 "停止測速" = "Stop testing";
 "現在是直連模式" = "Direct mode is on";
-"所有連線都不經過節點。" = "No connection goes through a node.";
 "還沒有代理組" = "No groups yet";
 "連接後會在這裡顯示。" = "They appear here once you connect.";
 "這個分類沒有代理組" = "No groups in this category";
@@ -642,3 +641,8 @@
 "主畫面的 App 圖標" = "App icon on the Home Screen";
 "更換時系統會提示一次。" = "The system shows a message when it changes.";
 "圖標沒有換成：{0}" = "The icon was not changed: {0}";
+"全局節點" = "Global node";
+"還沒有選擇" = "Nothing chosen yet";
+"搜尋" = "Search";
+"現在全部直連，沒有經過節點。請在下面選一個。" = "Everything goes out directly now, without a node. Choose one below.";
+"直連時不需要選節點，「代理」頁會先收起來。" = "Direct mode needs no node, so the Proxies page is put away.";

@@ -19,6 +19,10 @@ for page in home proxies profiles more $(sed -n "s/^    case \(requests, .*\)/\1
   sleep 2.5
   if kill -0 "$pid" 2>/dev/null; then echo "$page opens, $(memory)"; else echo "error: $page closed the app"; bad=1; fi
 done
+for mode in global direct; do
+  pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab proxies -demo -mode $mode | awk '{print $2}'); sleep 2.5
+  if kill -0 "$pid" 2>/dev/null; then echo "$mode mode opens"; else echo "error: $mode mode closed the app"; bad=1; fi
+done
 # Other colours, also one of the user's own.
 for color in ink "#ffee00"; do
   pid=$(xcrun simctl launch --terminate-running-process "$id" io.github.nan7li.rail -tab home -demo -accent "$color" -iconColor cobalt | awk '{print $2}'); sleep 2.5
