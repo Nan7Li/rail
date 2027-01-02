@@ -11,6 +11,21 @@ struct SheetForm<Content: View>: View {
     var body: some View { Form { Group { content }.listRowBackground(Style.card) }.surface() }
 }
 
+/// What a page shows until there is a subscription. The page owns the sheets, because this card is gone as soon as one is added.
+struct StartCard: View {
+    let add: () -> Void
+    let scan: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L("先加入訂閱")).font(.title2.weight(.semibold)).foregroundStyle(Style.text)
+            Text(L("有了訂閱，這裡才會顯示路線、節點和流量。")).font(.subheadline).foregroundStyle(Style.quiet)
+            Button(L("新增訂閱"), action: add).buttonStyle(PillStyle())
+            Button(L("掃描二維碼"), systemImage: "qrcode.viewfinder", action: scan).buttonStyle(PillStyle(kind: .tinted))
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading).card(Radius.widget)
+    }
+}
+
 struct Tag: View {
     let text: String
     var color = Style.quiet

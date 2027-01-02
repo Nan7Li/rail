@@ -143,7 +143,7 @@ struct DelayLabel: View {
 
 /// The sizes every page takes its measures from.
 enum Space { static let page: CGFloat = 16, gap: CGFloat = 12, card: CGFloat = 14, tile: CGFloat = 8 }
-enum Radius { static let badge: CGFloat = 7, tile: CGFloat = 12, card: CGFloat = 18, widget: CGFloat = 22, sheet: CGFloat = 26 }
+enum Radius { static let badge: CGFloat = 7, tile: CGFloat = 12, card: CGFloat = 22, widget: CGFloat = 22, sheet: CGFloat = 26 }
 
 extension View {
     /// A card on the page: a hairline and a faint shadow set it off.

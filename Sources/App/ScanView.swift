@@ -25,7 +25,7 @@ struct ScanView: View {
                 case .denied:
                     VStack(spacing: 14) {
                         Text(L("Rail 不能使用相機")).font(.headline)
-                        Button(L("打開系統設定")) { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.bordered)
+                        Button(L("打開系統設定")) { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(PillStyle(height: 44, wide: false))
                     }
                     .foregroundStyle(.white)
                 case .missing: Text(L("這部裝置沒有可用的相機")).foregroundStyle(.white)

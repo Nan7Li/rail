@@ -15,6 +15,7 @@ struct GroupsView: View {
     @State private var asked: String?
     @State private var search = ""
     @State private var adding = false
+    @State private var scanning = false
     private let columns = [GridItem(.flexible(), spacing: Space.gap), GridItem(.flexible(), spacing: Space.gap)]
 
     var body: some View {
@@ -38,6 +39,7 @@ struct GroupsView: View {
             }
             .refreshable { await store.refresh() }
             .sheet(isPresented: $adding) { AddProfile() }
+            .background { Color.clear.scanner($scanning) }
         }
         .accessibilityHidden(session.picking != nil)
         .nodeMenu($asked)
@@ -66,15 +68,13 @@ struct GroupsView: View {
         session.picking = name
     }
 
-    private var empty: some View {
-        ContentUnavailableView {
-            Label(L("還沒有代理組"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-        } description: {
-            Text(library.selected == nil ? L("先加入訂閱") : L("連接後會在這裡顯示。"))
-        } actions: {
-            if library.selected == nil {
-                Button(L("新增訂閱")) { adding = true }.buttonStyle(.borderedProminent).tint(Style.accentDeep)
+    @ViewBuilder private var empty: some View {
+        if library.selected == nil { StartCard { adding = true } scan: { scanning = true } } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("還沒有代理組")).font(.title2.weight(.semibold)).foregroundStyle(Style.text)
+                Text(L("連接後會在這裡顯示。")).font(.subheadline).foregroundStyle(Style.quiet)
             }
+            .padding(20).frame(maxWidth: .infinity, alignment: .leading).card(Radius.widget)
         }
     }
 
