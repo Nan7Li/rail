@@ -13,6 +13,18 @@ enum MorePage: String, Hashable, CaseIterable {
         case .traffic: L("流量記錄"); case .ruling: L("規則與分流"); case .connecting: L("連接方式"); case .rewriting: L("抓包與改寫"); case .checking: L("檢查網絡"); case .appearance: L("外觀")
         }
     }
+    /// What this page is for, in words a first visit can use.
+    var purpose: String {
+        switch self {
+        case .tailscale: L("一邊用代理，一邊連到自己的裝置。")
+        case .connecting: L("連線、DNS 和路由設定。")
+        case .ruling: L("網站走代理，還是直連。")
+        case .traffic: L("連線、DNS 查詢和日誌。")
+        case .checking: L("連不上時，找出哪一步出錯。")
+        case .rewriting: L("查看或修改 App 的請求。")
+        default: hint
+        }
+    }
     private var icon: String {
         switch self {
         case .requests: "arrow.left.arrow.right"; case .rules: "list.bullet"; case .logs: "text.alignleft"; case .dns: "text.magnifyingglass"
@@ -63,76 +75,32 @@ enum MorePage: String, Hashable, CaseIterable {
 struct MoreView: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
-    @State private var busy = false
 
     var body: some View {
         @Bindable var session = session
         NavigationStack(path: $session.morePath) {
             List {
                 Section {
-                    Picker(L("模式"), selection: Binding { session.mode } set: { mode in Task { await session.set(.mode(mode)) } }) {
-                        ForEach(RunMode.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .disabled(session.isWorking)
-                    link(.mode, session.settings.httpProxy == true ? L("HTTP 代理 + TUN") : "TUN")
-                    link(.udp, session.settings.udpFallback?.rawValue.uppercased() ?? L("繼續匹配規則"))
-                    link(.tls, FingerprintView.name(session.settings.fingerprint))
-                    Toggle(L("自動連接"), isOn: Binding { session.vpn.onDemand } set: { on in Task { await session.setOnDemand(on) } })
-                        .disabled(session.isDemo || session.vpn.status == .invalid)
-                    link(.automation, session.automation.failover.on || !session.automation.scenes.isEmpty ? L("開啟") : L("關閉"))
-                    link(.tailscale, session.settings.tailscaleOn == true ? L("已開啟") : L("關閉"))
-                } header: { Text(L("連線")) } footer: { Text(L("自動連接會在有網絡時接上 VPN，要先手動連接過一次才能開啟。")) }
+                    NavigationLink(value: MorePage.tailscale) { row(.tailscale, session.settings.tailscaleOn == true ? L("已開啟") : L("關閉")) }
+                }
                 Section {
-                    link(.rules, count: store.rules.count)
-                    link(.sets)
-                    link(.resolver, session.settings.usedDNS == nil ? L("跟隨訂閱") : L("自己的"))
-                    link(.probe)
-                    link(.lists)
-                    Toggle(L("識別連線的域名（SNI）"), isOn: extra(\.sniff)).disabled(busy)
-                } header: { Text(L("分流")) } footer: { Text(L("只有 IP 的連線，也能按域名規則分流。")) }
-                Section {
-                    link(.routes, session.settings.routes.map { $0.bypass.isEmpty ? "" : L("繞過 \($0.bypass.count) 項") } ?? "")
-                    link(.ip, IPView.name(session.settings.ipv6))
-                    link(.system, session.settings.routes?.system == true ? L("開啟") : L("關閉"))
-                    Toggle(L("切換節點時關閉連線"), isOn: extra(\.closeOnSwitch)).disabled(busy)
-                    Toggle(L("允許區域網連接"), isOn: Binding { (store.isOnline ? store.config?.allowLan : session.settings.allowLan) ?? false } set: { on in
-                        Task { await session.set(.allowLan(on, port: session.settings.localPort, stays: session.settings.httpProxy == true)) }
-                    })
-                } header: { Text(L("路由")) } footer: { Text(L("同一個網絡裡的其他裝置，可以經過這部手機上網。")) }
-                Section {
-                    link(.requests, count: store.connections.count)
-                    link(.dns)
-                    link(.logs)
-                    Picker(L("日誌級別"), selection: Binding { session.settings.logLevel } set: { new in change { $0.logLevel = new } }) {
-                        Text(L("跟隨訂閱")).tag(String?.none)
-                        ForEach(["silent", "error", "warning", "info", "debug"], id: \.self) { Text($0).tag(String?.some($0)) }
-                    }
-                    .disabled(busy)
-                } header: { Text(L("觀測")) }
-                Section {
-                    link(.diagnostics)
-                    link(.test)
-                    link(.delay)
-                } header: { Text(L("診斷")) }
-                Section {
-                    link(.capture)
-                    link(.decrypt)
-                    link(.modules)
-                } header: { Text(L("進階")) }
+                    NavigationLink(value: MorePage.connecting) { row(.connecting, connectingStatus) }
+                    NavigationLink(value: MorePage.ruling) { row(.ruling, store.rules.isEmpty ? "" : L("\(store.rules.count) 條規則")) }
+                    NavigationLink(value: MorePage.traffic) { row(.traffic, store.connections.isEmpty ? "" : L("\(store.connections.count) 個請求")) }
+                    NavigationLink(value: MorePage.checking) { row(.checking) }
+                    NavigationLink(value: MorePage.rewriting) { row(.rewriting) }
+                }
                 Section {
                     NavigationLink(value: MorePage.appearance) { MorePage.appearance.label.badge(Tones.title(Paint.shared.accent)) }
                     NavigationLink(value: MorePage.backup) { MorePage.backup.label }
-                } header: { Text("App") }
-                Section {
                     Toggle(isOn: Binding { session.isDemo } set: { session.setDemo($0) }) { Label(L("示範模式"), systemImage: "theatermasks") }
-                } footer: { Text(L("示範模式用虛構的資料試用介面，不會連接 VPN。")) }
+                } header: { Text("App") } footer: { Text(L("示範模式用虛構的資料試用介面，不會連接 VPN。")) }
                 Section {
                     LabeledContent(L("版本"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
                     LabeledContent(L("內核"), value: store.version.isEmpty ? "Concord" : "Concord " + store.version)
                     Link(L("原始碼"), destination: URL(string: "https://github.com/Nan7Li/rail")!)
                 } header: { Text(L("關於")) } footer: { Text(L("Rail 和它的內核 Concord 都以 GPL-3.0 授權。")) }
             }
-            .listSectionSpacing(18)
             .surface().controlBar()
             .contentMargins(.bottom, 76, for: .scrollContent)
             .navigationTitle(L("更多"))
@@ -140,44 +108,54 @@ struct MoreView: View {
         }
     }
 
-    private func link(_ page: MorePage, _ value: String = "", count: Int? = nil) -> some View {
-        NavigationLink(value: page) {
-            LabeledContent {
-                if let count { Text("\(count)").foregroundStyle(Style.quiet).monospacedDigit() }
-                else if !value.isEmpty { Text(value).foregroundStyle(Style.quiet).lineLimit(1) }
-            } label: { page.label }
+    private var connectingStatus: String {
+        let tunnel = session.settings.httpProxy == true ? L("HTTP 代理 + TUN") : "TUN"
+        return "\(session.mode.title) · \(tunnel)"
+    }
+
+    private func row(_ page: MorePage, _ value: String = "") -> some View {
+        HStack(spacing: 14) {
+            page.label.labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 38, height: 38).background(Style.iconFill.opacity(0.13), in: .circle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(page.title).foregroundStyle(Style.text)
+                Text(page.purpose).font(.caption).foregroundStyle(Style.quiet).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if !value.isEmpty { Text(value).font(.subheadline).foregroundStyle(Style.quiet).lineLimit(1) }
         }
-    }
-
-    private func extra(_ key: WritableKeyPath<CoreSettings.Extra, Bool>) -> Binding<Bool> {
-        Binding { session.settings.extra?[keyPath: key] ?? false } set: { on in change { var extra = $0.extra ?? .init(); extra[keyPath: key] = on; $0.extra = extra } }
-    }
-
-    private func change(_ action: @escaping (inout CoreSettings) -> Void) {
-        busy = true
-        Task { await session.edit(action); busy = false }
+        .padding(.vertical, 2).accessibilityElement(children: .combine)
     }
 }
 
 /// The pages of one kind.
 private struct CategoryView: View {
-    @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     let category: MorePage
 
     var body: some View {
         List {
-            Section {
-                ForEach(category.pages, id: \.self) { page in
-                    NavigationLink(value: page) { page.label.badge(count(page)) }
-                }
+            ForEach(category.pages, id: \.self) { page in
+                Section {
+                    NavigationLink(value: page) {
+                        LabeledContent {
+                            if let value = status(page) { Text(value).foregroundStyle(Style.quiet).lineLimit(1) }
+                        } label: { page.label }
+                    }
+                } footer: { Text(page.hint) }
             }
         }
+            .listSectionSpacing(14)
             .surface()
             .toolbar(.hidden, for: .tabBar)
             .navigationTitle(category.title).navigationBarTitleDisplayMode(.inline)
     }
-    private func count(_ page: MorePage) -> Int { page == .requests ? store.connections.count : page == .rules ? store.rules.count : 0 }
+    private func status(_ page: MorePage) -> String? {
+        switch page {
+        case .requests: store.connections.isEmpty ? nil : "\(store.connections.count)"
+        case .rules: store.rules.isEmpty ? nil : "\(store.rules.count)"
+        default: nil
+        }
+    }
 }
 
 /// Like Loon: one address for nodes, one for the direct way, and how long to wait.

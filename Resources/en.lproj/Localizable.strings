@@ -677,8 +677,11 @@
 "有了訂閱，這裡才會顯示路線、節點和流量。" = "After you add a subscription, this page shows the route, nodes, and traffic.";
 "還沒有訂閱" = "No subscriptions yet";
 "加入訂閱連結，或掃描二維碼。" = "Add a subscription link, or scan a QR code.";
-"連線" = "Connection";
-"分流" = "Routing rules";
-"觀測" = "Observation";
-"診斷" = "Diagnostics";
-"進階" = "Advanced";
+"一邊用代理，一邊連到自己的裝置。" = "Reach your own devices while using the proxy.";
+"連線、DNS 和路由設定。" = "Connection, DNS, and route settings.";
+"網站走代理，還是直連。" = "Whether a site uses the proxy or goes direct.";
+"連線、DNS 查詢和日誌。" = "Connections, DNS lookups, and logs.";
+"連不上時，找出哪一步出錯。" = "When it cannot connect, find which step failed.";
+"查看或修改 App 的請求。" = "See or change the requests apps send.";
+"{0} 條規則" = "{0} rules";
+"{0} 個請求" = "{0} requests";
