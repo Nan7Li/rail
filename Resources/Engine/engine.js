@@ -281,8 +281,10 @@ var engine = (() => {
   // The core itself sends the addresses and names of the network there. It would reach the servers of Tailscale without a proxy,
   // which many networks do not let through. A server of one's own may be at home, so it is reached directly unless the user says otherwise.
   function addTailscale(root, t) {
-    const target = mainTarget(root), proxied = t.proxied ?? !t.controlURL
-    const dialer = proxied && target && !['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'COMPATIBLE', 'TAILSCALE'].includes(target) ? { 'dialer-proxy': target } : {}
+    // A group that this profile does not have must not stop the whole configuration.
+    const known = t.via === 'DIRECT' || [...list(root, 'proxy-groups'), ...list(root, 'proxies')].some(x => x.name === t.via)
+    const target = known ? t.via : t.controlURL ? null : mainTarget(root)
+    const dialer = target && !['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'COMPATIBLE', 'TAILSCALE'].includes(target) ? { 'dialer-proxy': target } : {}
     root.mesh = { tailscale: { enable: true, hostname: t.hostname || 'rail-iphone', 'state-dir': 'rail-tailscale', 'accept-routes': t.acceptRoutes ?? t.subnets.length > 0, ...(t.authKey ? { 'auth-key': t.authKey } : {}), ...(t.controlURL ? { 'control-url': t.controlURL } : {}), ...(t.exitNode ? { 'exit-node': t.exitNode } : {}), ...dialer } }
     prependRules(root, t.subnets.map(subnet => `${subnet.includes(':') ? 'IP-CIDR6' : 'IP-CIDR'},${subnet},TAILSCALE,no-resolve`))
   }

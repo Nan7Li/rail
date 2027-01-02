@@ -752,7 +752,7 @@ private struct TailscaleWidget: View {
         .buttonStyle(.plain)
         .task(id: on && store.isOnline && shown) {
             if !on || !store.isOnline { status = nil }
-            while on, store.isOnline, shown, !Task.isCancelled { if let new = try? await store.api.tailscale(), new != status { status = new }; try? await Task.sleep(for: .seconds(15)) }
+            if on, store.isOnline, shown { await store.followTailscale { status = $0 } }
         }
     }
 }

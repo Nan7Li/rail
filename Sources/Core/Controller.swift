@@ -40,7 +40,8 @@ protocol Controlling: Sendable {
     func automation() async throws -> AutomationStatus
     func setAutomation(_ automation: Automation) async throws
     func revert(_ event: String) async throws
-    func tailscale() async throws -> TailscaleStatus
+    /// How it is now, and again after every change.
+    func tailscale() -> AsyncThrowingStream<TailscaleStatus, Error>
     /// With the saved key, or with a link that the status then holds.
     func tailscaleLogin(byKey: Bool) async throws
     func tailscaleLogout() async throws
@@ -219,7 +220,7 @@ struct Controller: Controlling {
     func automation() async throws -> AutomationStatus { try await link.call("rail.automation") }
     func setAutomation(_ automation: Automation) async throws { try await link.call("rail.setAutomation", Self.object(automation)) as Data }
     func revert(_ event: String) async throws { try await link.call("rail.revert", ["id": event]) as Data }
-    func tailscale() async throws -> TailscaleStatus { try await link.call("mesh.status", ["network": "tailscale"]) }
+    func tailscale() -> AsyncThrowingStream<TailscaleStatus, Error> { CoreLink.stream(server, "mesh.watch", ["network": "tailscale"]) }
     func tailscaleLogin(byKey: Bool) async throws { try await link.call("mesh.login", ["network": "tailscale", "by": byKey ? "authKey" : "link"]) as Data }
     func tailscaleLogout() async throws { try await link.call("mesh.logout", ["network": "tailscale"]) as Data }
     func tailscalePing(_ address: String) async throws -> TailscalePing { try await link.call("mesh.ping", ["network": "tailscale", "addr": address, "timeoutMs": 5000]) }

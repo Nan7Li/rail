@@ -105,17 +105,20 @@ final class CoreLink: @unchecked Sendable {
     }
 
     /// Ends with an error when the connection does. Each stream has its own connection, which ends with it.
-    static func stream<T: Decodable & Sendable>(_ server: Server, _ method: String, as: T.Type = T.self) -> AsyncThrowingStream<T, Error> {
+    static func stream<T: Decodable & Sendable>(_ server: Server, _ method: String, _ params: [String: String] = [:], as: T.Type = T.self) -> AsyncThrowingStream<T, Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingNewest(500)) { continuation in
             let link = CoreLink(port: server.port + 1, secret: server.secret)
             link.queue.async {
                 let to = link.open()
                 link.endings[0] = { continuation.finish(throwing: error(L("連線中斷"))) }
-                link.send(to, method, [:]) { result in
+                link.send(to, method, params) { result in
                     switch result {
                     case .failure(let error): continuation.finish(throwing: error)
                     case .success(let data):
-                        guard let sub = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["sub"] as? Int else { return continuation.finish(throwing: ControllerError.notMihomo) }
+                        let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                        guard let sub = answer?["sub"] as? Int else { return continuation.finish(throwing: ControllerError.notMihomo) }
+                        // Some begin with how things are now.
+                        if let now = answer?["snapshot"], !(now is NSNull), let now = try? JSONSerialization.data(withJSONObject: now, options: .fragmentsAllowed), let value = try? JSONDecoder().decode(T.self, from: now) { continuation.yield(value) }
                         link.streams[sub] = { if let value = try? JSONDecoder().decode(T.self, from: $0) { continuation.yield(value) } }
                     }
                 }

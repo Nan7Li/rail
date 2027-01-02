@@ -9,71 +9,140 @@ extension TailscaleStatus {
     }
 }
 
+/// Until the network is up, one step with one button. Then its devices. What is rarely changed has a page of its own.
 struct TailscaleView: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
-    @State private var draft = CoreSettings.Tailscale()
-    @State private var subnets = ""
-    @State private var busy = false
-    @State private var leaving = false
     @State private var status: TailscaleStatus?
-    @State private var problem: String?
-    @State private var since = Date.now
+    @State private var busy = false
+    /// The user asked to log in and the link is not there yet.
+    @State private var wanted = false
     @State private var slow = false
+    @State private var leaving = false
 
+    private enum Step: Equatable { case off, noVPN, connecting, login, approval, failed(String), running }
     private var on: Bool { session.isDemo || session.settings.tailscaleOn == true }
+    private var step: Step {
+        guard on else { return .off }
+        guard session.isOn else { return .noVPN }
+        switch status?.state {
+        case "running": return .running
+        case "needsLogin": return .login
+        case "needsApproval": return .approval
+        case "failed": return .failed(status?.error ?? "")
+        default: return .connecting
+        }
+    }
 
     var body: some View {
-        Form {
-            Section {
-                Toggle(L("加入 Tailscale 網絡"), isOn: Binding { on } set: { new in save { $0.tailscaleOn = new; if $0.tailscale == nil { $0.tailscale = .init() } } }).disabled(busy)
-            } footer: { Text(L("iPhone 同時只能開一個 VPN。用這個功能，可以一邊用代理，一邊連到 Tailscale 裡的裝置，不需要官方 App。")) }
-            if on {
-                state
-                if let status, status.state == "running" { exit(status); devices(status) }
-            }
-            options
-            if on, status != nil, status?.state != "needsLogin" {
-                Section { Button(L("登出"), role: .destructive) { leaving = true } } footer: { Text(L("登出後，這部手機會離開 Tailscale 網絡，下次要重新登入。")) }
-            }
+        Group {
+            if step == .running, let status { network(status) } else { prompt }
         }
         .settings("Tailscale")
-        .animation(.smooth(duration: 0.25), value: on)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button(L("儲存")) { save { $0.tailscale = form } }.disabled(form == (session.settings.tailscale ?? .init())) } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink { TailscaleSettings(live: on && session.isOn) } label: { Image(systemName: "gearshape") }.accessibilityLabel(L("設定")) } }
+        // Coming back from the browser the app connects to the core again; what was known stays on the page until then.
+        .task(id: "\(on) \(session.isOn)") {
+            guard on, session.isOn else { status = nil; return }
+            await store.followTailscale { new in
+                status = new
+                if wanted, let url = new.login.url.flatMap(URL.init) { wanted = false; openURL(url) }
+                if new.state == "running" || !(new.login.error ?? "").isEmpty { wanted = false }
+            }
+        }
+        // Each step gets its own time before the page says that it takes long.
+        .task(id: "\(step) \(wanted)") {
+            slow = false
+            guard step == .connecting || wanted else { return }
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled else { return }
+            slow = true
+            if wanted { try? await Task.sleep(for: .seconds(20)); if !Task.isCancelled { wanted = false } }
+        }
+    }
+
+    // MARK: One step
+
+    private var prompt: some View {
+        let (symbol, color, title, text) = words
+        return ScrollView {
+            VStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 34, weight: .regular)).foregroundStyle(color).frame(width: 84, height: 84).background(color.opacity(0.12), in: .circle).padding(.bottom, 8).accessibilityHidden(true)
+                Text(title).font(.title3.weight(.semibold)).foregroundStyle(Style.text)
+                Text(text).font(.subheadline).foregroundStyle(Style.quiet)
+                if slow { Text(L("連得比較久。請確認目前的節點能上網，也可以在右上角的設定換一個代理組。")).font(.subheadline).foregroundStyle(Style.slow) }
+                action.padding(.top, 12)
+            }
+            .multilineTextAlignment(.center).frame(maxWidth: 340).frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 72)
+            .animation(.smooth(duration: 0.25), value: step).animation(.smooth(duration: 0.25), value: slow)
+        }
+        .background(Style.page.ignoresSafeArea())
+    }
+    private var words: (String, Color, String, String) {
+        switch step {
+        case .off: ("point.3.connected.trianglepath.dotted", Style.accent, "Tailscale", L("iPhone 同時只能開一個 VPN。用這個功能，可以一邊用代理，一邊連到 Tailscale 裡的裝置，不需要官方 App。"))
+        case .noVPN: ("power", Style.quiet, L("先連接 VPN"), L("Tailscale 在 Rail 的 VPN 裡運行。"))
+        case .connecting, .running: ("point.3.connected.trianglepath.dotted", Style.accent, L("正在連接"), L("正在聯絡 Tailscale 的伺服器。"))
+        case .login:
+            if let error = status?.login.error, !error.isEmpty { ("exclamationmark.triangle", Style.bad, L("登入沒有成功"), error) }
+            else { ("person.badge.key", Style.accent, L("需要登入"), L("會打開瀏覽器。登入後回到 Rail，裝置會自動出現。")) }
+        case .approval: ("hourglass", Style.slow, L("等待管理員批准"), L("請在 Tailscale 的管理頁面批准這部手機。"))
+        case .failed(let error): ("exclamationmark.triangle", Style.bad, L("Tailscale 沒有啟動"), error)
+        }
+    }
+    @ViewBuilder private var action: some View {
+        switch step {
+        case .off: button(L("開啟")) { save { $0.tailscaleOn = true; if $0.tailscale == nil { $0.tailscale = .init() } } }
+        case .noVPN: button(L("連接 VPN")) { run { await session.toggle() } }
+        case .login:
+            button(L("登入"), waits: wanted) { login() }
+            if !(session.settings.tailscale?.authKey ?? "").isEmpty, !wanted { Button(L("用 Auth Key 登入")) { run { try await store.api.tailscaleLogin(byKey: true) } }.font(.subheadline).disabled(busy) }
+        case .connecting: ProgressView().controlSize(.large)
+        default: EmptyView()
+        }
+    }
+    private func button(_ title: String, waits: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack { Text(title).opacity(busy || waits ? 0 : 1); if busy || waits { ProgressView().tint(.white) } }
+                .font(.headline).foregroundStyle(.white).frame(maxWidth: 240).frame(height: 50).background(Style.accentDeep, in: .capsule).contentShape(.capsule)
+        }
+        .buttonStyle(.plain).disabled(busy || waits || session.isWorking)
+    }
+    /// One press: the link that is there, or a new one that opens as soon as it comes.
+    private func login() {
+        if let url = status?.login.url.flatMap(URL.init) { openURL(url); return }
+        wanted = true
+        guard status?.login.state != "fetching" else { return }
+        Task { do { try await store.api.tailscaleLogin(byKey: false) } catch { wanted = false; store.problem = error.localizedDescription } }
+    }
+
+    // MARK: The network
+
+    private func network(_ status: TailscaleStatus) -> some View {
+        List {
+            Section {
+                HStack(spacing: 12) {
+                    Image(systemName: "iphone").font(.title2).foregroundStyle(Style.accent).frame(width: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(status.own?.name ?? "—").font(.headline)
+                        if let name = status.name, !name.isEmpty { Text(name).font(.footnote).foregroundStyle(Style.quiet).lineLimit(1) }
+                    }
+                    Spacer(minLength: 4)
+                    Pill(text: L("已連接"), color: Style.good)
+                }
+                ForEach(status.own?.addrs ?? [], id: \.self) { ip in Button { copy(ip) } label: { LabeledContent { Image(systemName: "doc.on.doc") } label: { Text(ip).font(.footnote.monospaced()).foregroundStyle(Style.text) } } }
+            }
+            exit(status)
+            devices(status)
+            Section {
+                Button(L("登出"), role: .destructive) { leaving = true }.disabled(busy)
+                Button(L("關閉 Tailscale")) { save { $0.tailscaleOn = false } }.disabled(busy || session.isDemo)
+            } footer: { Text(L("關閉會保留登入，下次打開就能用。登出後要重新登入。")) }
+        }
         .confirmationDialog(L("登出 Tailscale？"), isPresented: $leaving, titleVisibility: .visible) {
             Button(L("登出"), role: .destructive) { run { try await store.api.tailscaleLogout() } }
         }
-        .onAppear { draft = session.settings.tailscale ?? .init(); subnets = draft.subnets.joined(separator: "\n") }
-        .task(id: on) {
-            while !Task.isCancelled, on { await read(); try? await Task.sleep(for: .seconds(4)) }
-            status = nil
-        }
     }
-
-    @ViewBuilder private var state: some View {
-        Section(L("狀態")) {
-            if !store.isOnline { Text(L("先連接 VPN。")) }
-            else if let status {
-                LabeledContent(L("狀態")) { HStack(spacing: 6) { Circle().fill(status.state == "running" ? Style.good : Style.slow).frame(width: 7, height: 7); Text(status.title) } }
-                if let text = [status.error, status.login.error].compactMap({ $0 }).first(where: { !$0.isEmpty }) { Text(text).font(.footnote).foregroundStyle(Style.bad) }
-                if status.state == "running" {
-                    if let name = status.name, !name.isEmpty { LabeledContent(L("所屬網絡"), value: name) }
-                    if let own = status.own {
-                        LabeledContent(L("這部手機的名稱"), value: own.name)
-                        ForEach(own.addrs, id: \.self) { ip in Button { copy(ip) } label: { LabeledContent { Image(systemName: "doc.on.doc") } label: { Text(ip).font(.footnote.monospaced()).foregroundStyle(Style.text) } } }
-                    }
-                } else if status.state == "starting", slow {
-                    Text(proxied ? L("連得比較久。請確認現在用的節點能上網，或換一個節點再試。") : L("連得比較久。請打開下面的「透過代理連接」再試。")).font(.footnote).foregroundStyle(Style.slow)
-                } else if let url = status.login.url.flatMap(URL.init) {
-                    Button(L("在瀏覽器登入"), systemImage: "person.badge.key") { openURL(url) }
-                } else if status.state == "needsLogin" {
-                    Button(L("重新登入"), systemImage: "person.badge.key") { run { try await store.api.tailscaleLogin(byKey: !(session.settings.tailscale?.authKey ?? "").isEmpty) } }
-                }
-            } else if let problem { Text(problem).font(.footnote).foregroundStyle(Style.bad) } else { ProgressView() }
-        }
-    }
-
     private func exit(_ status: TailscaleStatus) -> some View {
         let choices = status.peers.filter(\.exitOption), now = session.settings.tailscale?.exitNode ?? ""
         return Section {
@@ -83,10 +152,8 @@ struct TailscaleView: View {
                 if !now.isEmpty, !choices.contains(where: { $0.addrs.first == now }) { Text(now).tag(now) }
             }
             .disabled(busy)
-            Toggle(L("使用裝置分享的子網"), isOn: Binding { accepts } set: { new in save { $0.tailscale?.acceptRoutes = new }; draft.acceptRoutes = new }).disabled(busy)
         } footer: { Text(choices.isEmpty ? L("網絡裡還沒有裝置可以當出口節點。") : L("選了出口節點後，可以在規則和代理組使用 TAILSCALE。")) }
     }
-
     private func devices(_ status: TailscaleStatus) -> some View {
         Section(L("裝置 \(status.peers.filter(\.online).count)/\(status.peers.count)")) {
             ForEach(status.peers.sorted { ($0.online ? 0 : 1, $0.name) < ($1.online ? 0 : 1, $1.name) }) { device in
@@ -103,55 +170,79 @@ struct TailscaleView: View {
         }
     }
 
-    @ViewBuilder private var options: some View {
-        Section {
-            Toggle(L("透過代理連接"), isOn: Binding { proxied } set: { new in save { $0.tailscale = $0.tailscale ?? .init(); $0.tailscale?.proxied = new }; draft.proxied = new }).disabled(busy)
-        } footer: { Text(L("用主要的代理組連接 Tailscale 的伺服器。有些網絡不能直接連接它，會一直停在「正在連接」。")) }
-        Section {
-            LabeledContent(L("這部手機的名稱")) { TextField("rail-iphone", text: $draft.hostname).multilineTextAlignment(.trailing) }
-            SecureField("Auth Key", text: Binding { draft.authKey ?? "" } set: { draft.authKey = $0 })
-            TextField(L("自架伺服器網址"), text: Binding { draft.controlURL ?? "" } set: { draft.controlURL = $0 }).keyboardType(.URL)
-        } header: { Text(L("登入方式")) } footer: { Text(L("兩項都可以不填，直接在瀏覽器登入。Auth Key 可以免去瀏覽器登入。用 Headscale 時才要填伺服器網址。")) }
-        .textInputAutocapitalization(.never).autocorrectionDisabled()
-        Section {
-            TextField(L("子網，例如 192.168.1.0/24"), text: $subnets, axis: .vertical).code()
-        } header: { Text(L("固定經過 Tailscale 的子網")) } footer: { Text(L("一般不用填。子網沒有自動出現時，才在這裡加入，一行一個。")) }
-    }
-
-    private var accepts: Bool { session.settings.tailscale?.acceptRoutes ?? !(session.settings.tailscale?.subnets ?? []).isEmpty }
-    private var proxied: Bool { session.settings.tailscale?.proxied ?? (session.settings.tailscale?.controlURL ?? "").isEmpty }
-    private var form: CoreSettings.Tailscale {
-        func clean(_ text: String?) -> String? { let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""; return text.isEmpty ? nil : text }
-        var new = session.settings.tailscale ?? .init()
-        (new.hostname, new.authKey, new.controlURL, new.subnets) = (clean(draft.hostname) ?? "rail-iphone", clean(draft.authKey), clean(draft.controlURL), words(subnets))
-        return new
-    }
-    private func setExit(_ address: String) { save { $0.tailscale?.exitNode = address } }
+    private func setExit(_ address: String) { save { $0.tailscale = $0.tailscale ?? .init(); $0.tailscale?.exitNode = address } }
     private func save(_ edit: (inout CoreSettings) -> Void) {
         var next = session.settings
         edit(&next)
-        busy = true
-        Task { _ = await session.setSettings(next); busy = false }
+        run { _ = await session.setSettings(next) }
     }
     private func run(_ action: @escaping () async throws -> Void) {
         busy = true
         Task {
             do { try await action() } catch { store.problem = error.localizedDescription }
-            await read()
             busy = false
         }
     }
-    private func read() async {
-        guard store.isOnline else { return }
-        do {
-            // Only what changed draws the page again.
-            let new = try await store.api.tailscale()
-            if new.state != status?.state { since = .now }
-            if new != status { status = new }
-            let late = new.state == "starting" && since.timeIntervalSinceNow < -15
-            if late != slow { slow = late }
-            problem = nil
-        } catch { if status == nil { problem = error.localizedDescription } }
+}
+
+/// All of it together is saved at once, because each change makes the core join the network again.
+private struct TailscaleSettings: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let live: Bool
+    @State private var draft = CoreSettings.Tailscale()
+    @State private var subnets = ""
+    @State private var busy = false
+    @State private var asking = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(L("連接 Tailscale 時使用"), selection: $draft.via) {
+                    Text(L("自動")).tag(String?.none)
+                    Text(L("直接連接")).tag(String?.some("DIRECT"))
+                    ForEach(groups, id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+            } footer: { Text(L("自動會使用主要代理組；填了自架伺服器時會直接連接。有些網絡不能直接連接 Tailscale，會一直停在「正在連接」。")) }
+            Section {
+                LabeledContent(L("這部手機的名稱")) { TextField("rail-iphone", text: $draft.hostname).multilineTextAlignment(.trailing) }
+                Toggle(L("使用裝置分享的子網"), isOn: Binding { draft.acceptRoutes ?? !draft.subnets.isEmpty } set: { draft.acceptRoutes = $0 })
+            }
+            Section {
+                SecureField("Auth Key", text: Binding { draft.authKey ?? "" } set: { draft.authKey = $0 })
+                TextField(L("自架伺服器網址"), text: Binding { draft.controlURL ?? "" } set: { draft.controlURL = $0 }).keyboardType(.URL)
+            } header: { Text(L("登入方式")) } footer: { Text(L("兩項都可以不填，直接在瀏覽器登入。Auth Key 可以免去瀏覽器登入。用 Headscale 時才要填伺服器網址。")) }
+            Section {
+                TextField(L("子網，例如 192.168.1.0/24"), text: $subnets, axis: .vertical).code()
+            } header: { Text(L("固定經過 Tailscale 的子網")) } footer: { Text(L("一般不用填。子網沒有自動出現時，才在這裡加入，一行一個。")) }
+        }
+        .textInputAutocapitalization(.never).autocorrectionDisabled()
+        .settings(L("Tailscale 設定"))
+        .toolbar { ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button(L("儲存")) { if live { asking = true } else { save() } }.disabled(form == old) } } }
+        .confirmationDialog(L("儲存並重新連接 Tailscale？"), isPresented: $asking, titleVisibility: .visible) { Button(L("儲存並重新連接")) { save() } } message: { Text(L("連到 Tailscale 裝置的連線會中斷一下。如果正在登入，要重新打開登入頁。")) }
+        .onAppear { draft = old; subnets = old.subnets.joined(separator: "\n") }
+    }
+
+    private var old: CoreSettings.Tailscale { session.settings.tailscale ?? .init() }
+    private var groups: [String] {
+        let names = store.snapshot.visibleGroups(mode: .rule).map(\.name)
+        if let via = draft.via, via != "DIRECT", !names.contains(via) { return [via] + names }
+        return names
+    }
+    private var form: CoreSettings.Tailscale {
+        func clean(_ text: String?) -> String? { let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""; return text.isEmpty ? nil : text }
+        var new = draft
+        // The exit node is chosen on the other page.
+        new.exitNode = old.exitNode
+        (new.hostname, new.authKey, new.controlURL, new.subnets) = (clean(draft.hostname) ?? "rail-iphone", clean(draft.authKey), clean(draft.controlURL), words(subnets))
+        return new
+    }
+    private func save() {
+        var next = session.settings
+        next.tailscale = form
+        busy = true
+        Task { if await session.setSettings(next) { dismiss() }; busy = false }
     }
 }
 

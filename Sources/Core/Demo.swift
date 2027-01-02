@@ -92,7 +92,8 @@ actor Demo: Controlling {
     func automation() -> AutomationStatus { AutomationStatus(events: events, failures: 0, network: "wifi", sceneProblem: "") }
     func setAutomation(_ automation: Automation) {}
     func revert(_ event: String) { for index in events.indices where events[index].id == event { events[index].reverted = true } }
-    func tailscale() -> TailscaleStatus {
+    nonisolated func tailscale() -> AsyncThrowingStream<TailscaleStatus, Error> { AsyncThrowingStream { $0.yield(Self.tailnet()) } }
+    private static func tailnet() -> TailscaleStatus {
         func device(_ name: String, _ address: String, exit: Bool = false) -> TailscaleStatus.Device { .init(id: name, name: name, addrs: [address], online: name != "nas", exitOption: exit, os: name == "macbook" ? "macOS" : "linux", lastSeen: Int(Date.now.timeIntervalSince1970 - 7200) * 1000, routes: exit ? ["192.168.8.0/24"] : []) }
         return TailscaleStatus(state: "running", login: .init(state: "idle"), own: device("rail-iphone", "100.101.102.103"), peers: [device("macbook", "100.64.0.2"), device("home-server", "100.64.0.3", exit: true), device("nas", "100.64.0.4")], name: "example.ts.net", exitNode: "")
     }

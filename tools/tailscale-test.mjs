@@ -25,6 +25,8 @@ const until = async seconds => {
   log('slowest status', slowest, 'ms'); return url
 }
 const first = await until(25)
+const watch = await call('mesh.watch', { network: 'tailscale' }); log('watch begins with', watch.result?.snapshot?.state, watch.result?.snapshot?.login?.state)
+if (watch.result?.snapshot?.login?.state !== 'ready') process.exit(1)
 log('login by link', JSON.stringify(await call('mesh.login', { network: 'tailscale', by: 'link' })))
 // A changed setting loads the whole configuration again.
 const again = await call('rail.load', config({ 'accept-routes': true })); log('load again', again.ms, 'ms', JSON.stringify(again.error ?? 'ok'))

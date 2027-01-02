@@ -178,6 +178,17 @@ final class Store {
         if !connectionsPaused { connections = now }
     }
 
+    // MARK: Tailscale
+
+    /// Until the task is cancelled; connects again when the connection ends.
+    func followTailscale(_ show: (TailscaleStatus) -> Void) async {
+        var last: TailscaleStatus?
+        while !Task.isCancelled {
+            do { for try await new in api.tailscale() where new != last { last = new; show(new) } } catch {}
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
     // MARK: Logs
 
     func setLogLevel(_ level: String) { logLevel = level; restartLogs() }
