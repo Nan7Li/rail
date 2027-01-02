@@ -63,6 +63,51 @@ extension Delay {
     var word: String { switch bars { case 5: L("優秀"); case 4: L("良好"); case 3: L("一般"); case 2: L("偏慢"); case 1: L("很慢"); default: label } }
 }
 
+/// The oval buttons: filled for the main action, tinted for the one next to it.
+struct PillStyle: ButtonStyle {
+    /// Raised is for a ground that is tinted itself, like the chosen part of a `SegmentBar`.
+    enum Kind { case filled, tinted, raised }
+    var kind = Kind.filled
+    var height: CGFloat = 50
+    /// As wide as the card, or only as its words.
+    var wide = true
+    func makeBody(configuration: Configuration) -> some View { Pill(label: configuration.label, style: self).opacity(configuration.isPressed ? 0.7 : 1) }
+
+    /// A view of its own, so that it is drawn again when the user picks another accent.
+    private struct Pill<Label: View>: View {
+        let label: Label
+        let style: PillStyle
+        private var ground: Color { switch style.kind { case .filled: Style.accentDeep; case .tinted: Style.fill.opacity(0.14); case .raised: Style.card } }
+        var body: some View {
+            label.font(style.wide ? .headline : .subheadline.weight(.semibold)).foregroundStyle(style.kind == .filled ? Style.sign : Style.accent).lineLimit(1)
+                .padding(.horizontal, 14).frame(maxWidth: style.wide ? .infinity : nil).frame(height: style.height)
+                .background { Capsule().fill(ground).shadow(color: .black.opacity(style.kind == .raised ? 0.1 : 0), radius: 3, y: 1) }.contentShape(.capsule)
+        }
+    }
+}
+
+/// Turns the VPN on and off. Filled while there is something to start, raised once it runs.
+/// Its widest label always sets the width, so that it stays as it is from one state to the next.
+struct PowerPill: View {
+    @Environment(Session.self) private var session
+    @Environment(Library.self) private var library
+    var height: CGFloat = 40
+    /// Without a subscription there is nothing to connect to yet.
+    let add: () -> Void
+
+    var body: some View {
+        let on = session.isOn, busy = session.isWorking || session.vpn.isBusy, empty = library.selected == nil && !on && !busy
+        let title = on ? L("斷開") : empty ? L("加入訂閱") : L("連接")
+        Button { if empty { add() } else { Task { await session.toggle() } } } label: {
+            ZStack {
+                ForEach([L("加入訂閱"), L("連接"), L("斷開")], id: \.self) { Text($0).hidden() }
+                if busy { ProgressView().tint(on ? Style.accent : Style.sign) } else { Text(title) }
+            }
+        }
+        .buttonStyle(PillStyle(kind: on ? .raised : .filled, height: height, wide: false)).disabled(session.isWorking).accessibilityLabel(title)
+    }
+}
+
 /// One word on a state that matters.
 struct Pill: View {
     let text: String
