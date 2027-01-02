@@ -417,7 +417,6 @@
 "查看出口 IP，測試常用網站。" = "See your exit IP and test common sites.";
 "測速用的網址和超時時間。" = "The addresses and the time limit of delay tests.";
 "已開啟" = "On";
-"一邊用代理，一邊連到自己的裝置" = "Reach your own devices while using the proxy";
 "同一個網絡裡的其他裝置，可以經過這部手機上網。" = "Other devices on the same network can go online through this phone.";
 "代理測試網址" = "Proxy test URL";
 "用來測試節點。用 http 開頭的網址，結果會更快出來。" = "Used for nodes. An address that starts with http answers faster.";
@@ -678,3 +677,8 @@
 "有了訂閱，這裡才會顯示路線、節點和流量。" = "After you add a subscription, this page shows the route, nodes, and traffic.";
 "還沒有訂閱" = "No subscriptions yet";
 "加入訂閱連結，或掃描二維碼。" = "Add a subscription link, or scan a QR code.";
+"連線" = "Connection";
+"分流" = "Routing rules";
+"觀測" = "Observation";
+"診斷" = "Diagnostics";
+"進階" = "Advanced";
