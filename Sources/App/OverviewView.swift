@@ -28,7 +28,7 @@ struct OverviewView: View {
                         if let power = widgets.first(where: { $0.kind == .power }) {
                             WidgetGrid { tile(power) }
                         }
-                        startCard
+                        StartCard { subscribing = true } scan: { scanning = true }
                     } else {
                         WidgetGrid { ForEach(widgets) { tile($0) } }
                     }
@@ -72,26 +72,6 @@ struct OverviewView: View {
     private func load() {
         if let stored { if stored != widgets { widgets = stored } } else if widgets.isEmpty { widgets = HomeWidget.standard }
     }
-    private var startCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(L("先加入訂閱")).font(.title2.weight(.semibold)).foregroundStyle(Style.text)
-            Text(L("有了訂閱，這裡才會顯示路線、節點和流量。")).font(.subheadline).foregroundStyle(Style.quiet)
-            Button { subscribing = true } label: {
-                Text(L("新增訂閱")).font(.headline).foregroundStyle(Style.sign).frame(maxWidth: .infinity).frame(height: 50)
-                    .background(Style.accentDeep, in: .capsule)
-            }
-            .buttonStyle(.plain)
-            Button { scanning = true } label: {
-                Label(L("掃描二維碼"), systemImage: "qrcode.viewfinder").font(.headline).foregroundStyle(Style.accent).frame(maxWidth: .infinity).frame(height: 50)
-                    .background(Style.fill.opacity(0.14), in: .capsule)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(WidgetView.corner)
-    }
-
     private func edit(_ on: Bool) { withAnimation(.snappy) { editing = on } }
     private func remove(_ widget: HomeWidget) { withAnimation(.snappy) { widgets.removeAll { $0.id == widget.id } } }
     private func change(_ id: UUID, _ action: (inout HomeWidget) -> Void) {

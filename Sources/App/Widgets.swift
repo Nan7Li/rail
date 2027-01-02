@@ -116,7 +116,7 @@ private struct PowerWidget: View {
             HStack(alignment: .top) {
                 if size != .small { words }
                 if size != .small { Spacer(minLength: Space.gap) }
-                button
+                PowerPill(height: size == .small ? 36 : 40) { session.tab = .profiles }
             }
             Spacer(minLength: 8)
             if size == .small { words } else { ModeBar() }
@@ -129,24 +129,6 @@ private struct PowerWidget: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(size == .small ? .headline : .title2.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1).contentTransition(.opacity)
             Text(subtitle).font(size == .small ? .footnote : .subheadline).foregroundStyle(Style.quiet).lineLimit(size == .small ? 1 : 2)
-        }
-    }
-    @ViewBuilder private var button: some View {
-        if library.selected == nil, !session.isOn, !session.isWorking, !session.vpn.isBusy {
-            Button { session.tab = .profiles } label: {
-                Text(L("加入訂閱")).font(.subheadline.weight(.semibold)).foregroundStyle(Style.sign)
-                    .padding(.horizontal, 14).frame(height: size == .small ? 36 : 40)
-                    .background(Style.accentDeep, in: .capsule)
-            }
-            .buttonStyle(.plain)
-        } else {
-            let side: CGFloat = size == .small ? 52 : 64
-            Button { Task { await session.toggle() } } label: {
-                Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(.title2.weight(.medium)) } }
-                    .foregroundStyle(session.isOn ? Style.sign : Style.accent).frame(width: side, height: side)
-                    .background(session.isOn ? Style.accentDeep : Style.fill.opacity(0.16), in: .circle)
-            }
-            .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : L("連接"))
         }
     }
     private var title: String {

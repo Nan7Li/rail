@@ -192,52 +192,53 @@ struct AutomationView: View {
 
 // MARK: Connecting
 
-/// Everything about the connection on one page. A row shows what is set, so that nothing has to be opened just to look.
+/// The two pages about the connection: how the VPN is reached, and how names and addresses find their way.
+/// A row shows what is set, so that nothing has to be opened just to look.
 struct ConnectingView: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     @State private var busy = false
+    private let page: MorePage
+    init(page: MorePage = .connecting) { self.page = page }
 
     var body: some View {
-        List {
-            Section {
-                Toggle(L("自動連接"), isOn: Binding { session.vpn.onDemand } set: { on in Task { await session.setOnDemand(on) } }).disabled(session.isDemo || session.vpn.status == .invalid)
-                row(.automation, session.automation.failover.on || !session.automation.scenes.isEmpty ? L("開啟") : L("關閉"))
-            } footer: { Text(L("自動連接會在有網絡時接上 VPN，要先手動連接過一次才能開啟。")) }
-            Section {
-                // Also here, because the home page may be without it, and direct mode hides the proxy page.
-                Picker(L("模式"), selection: Binding { session.mode } set: { mode in Task { await session.set(.mode(mode)) } }) { ForEach(RunMode.allCases, id: \.self) { Text($0.title).tag($0) } }.disabled(session.isWorking)
-            } footer: { Text(L("直連時不需要選節點，「代理」頁會先收起來。")) }
-            Section {
-                row(.mode, session.settings.httpProxy == true ? L("HTTP 代理 + TUN") : "TUN")
-                row(.udp, session.settings.udpFallback?.rawValue.uppercased() ?? "")
-                row(.tls, FingerprintView.name(session.settings.fingerprint))
-            } header: { Text(L("代理")) }
-            Section {
-                row(.resolver, session.settings.usedDNS == nil ? L("跟隨訂閱") : L("自己的"))
-                row(.ip, IPView.name(session.settings.ipv6))
-            } header: { Text(L("域名與地址")) }
-            Section {
-                row(.routes, session.settings.routes.map { $0.bypass.isEmpty ? "" : L("繞過 \($0.bypass.count) 項") } ?? "")
-                row(.system, session.settings.routes?.system == true ? L("開啟") : L("關閉"))
-            } header: { Text(L("路由")) }
-            Section { Toggle(L("識別連線的域名（SNI）"), isOn: extra(\.sniff)).disabled(busy) } footer: { Text(L("只有 IP 的連線，也能按域名規則分流。")) }
-            Section { Toggle(L("切換節點時關閉連線"), isOn: extra(\.closeOnSwitch)).disabled(busy) } footer: { Text(L("經過這個代理組的舊連線會立即改用新節點。")) }
-            Section {
-                Toggle(L("允許區域網連接"), isOn: Binding { (store.isOnline ? store.config?.allowLan : session.settings.allowLan) ?? false } set: { on in
-                    Task { await session.set(.allowLan(on, port: session.settings.localPort, stays: session.settings.httpProxy == true)) }
-                })
-            } footer: { Text(L("同一個網絡裡的其他裝置，可以經過這部手機上網。")) }
-            Section {
-                Picker(L("日誌級別"), selection: Binding { session.settings.logLevel } set: { new in change { $0.logLevel = new } }) {
-                    Text(L("跟隨訂閱")).tag(String?.none)
-                    ForEach(["silent", "error", "warning", "info", "debug"], id: \.self) { Text($0).tag(String?.some($0)) }
-                }
-                .disabled(busy)
-            }
-        }
-        .listSectionSpacing(14)
-        .settings(MorePage.connecting.title)
+        List { if page == .addressing { addressing } else { connecting } }
+            .listSectionSpacing(14)
+            .settings(page.title)
+    }
+
+    @ViewBuilder private var connecting: some View {
+        Section {
+            Toggle(L("自動連接"), isOn: Binding { session.vpn.onDemand } set: { on in Task { await session.setOnDemand(on) } }).disabled(session.isDemo || session.vpn.status == .invalid)
+            row(.automation, session.automation.failover.on || !session.automation.scenes.isEmpty ? L("開啟") : L("關閉"))
+        } footer: { Text(L("自動連接會在有網絡時接上 VPN，要先手動連接過一次才能開啟。")) }
+        Section {
+            // Also here, because the home page may be without it, and direct mode hides the proxy page.
+            Picker(L("模式"), selection: Binding { session.mode } set: { mode in Task { await session.set(.mode(mode)) } }) { ForEach(RunMode.allCases, id: \.self) { Text($0.title).tag($0) } }.disabled(session.isWorking)
+        } footer: { Text(L("直連時不需要選節點，「代理」頁會先收起來。")) }
+        Section {
+            Toggle(L("允許區域網連接"), isOn: Binding { (store.isOnline ? store.config?.allowLan : session.settings.allowLan) ?? false } set: { on in
+                Task { await session.set(.allowLan(on, port: session.settings.localPort, stays: session.settings.httpProxy == true)) }
+            })
+        } footer: { Text(L("同一個網絡裡的其他裝置，可以經過這部手機上網。")) }
+        Section {
+            row(.mode, session.settings.httpProxy == true ? L("HTTP 代理 + TUN") : "TUN")
+            row(.udp, session.settings.udpFallback?.rawValue.uppercased() ?? "")
+            row(.tls, FingerprintView.name(session.settings.fingerprint))
+            Toggle(L("切換節點時關閉連線"), isOn: extra(\.closeOnSwitch)).disabled(busy)
+        } header: { Text(L("進階")) } footer: { Text(L("經過這個代理組的舊連線會立即改用新節點。")) }
+    }
+
+    @ViewBuilder private var addressing: some View {
+        Section {
+            row(.resolver, session.settings.usedDNS == nil ? L("跟隨訂閱") : L("自己的"))
+            row(.ip, IPView.name(session.settings.ipv6))
+            Toggle(L("識別連線的域名（SNI）"), isOn: extra(\.sniff)).disabled(busy)
+        } header: { Text(L("域名與地址")) } footer: { Text(L("只有 IP 的連線，也能按域名規則分流。")) }
+        Section {
+            row(.routes, session.settings.routes.map { $0.bypass.isEmpty ? "" : L("繞過 \($0.bypass.count) 項") } ?? "")
+            row(.system, session.settings.routes?.system == true ? L("開啟") : L("關閉"))
+        } header: { Text(L("路由")) }
     }
 
     private func row(_ page: MorePage, _ value: String) -> some View {

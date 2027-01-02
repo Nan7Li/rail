@@ -73,7 +73,7 @@ struct TailscaleView: View {
                 if slow { Text(L("連得比較久。請確認目前的節點能上網，也可以在右上角的設定換一個代理組。")).font(.subheadline).foregroundStyle(Style.slow) }
                 action.padding(.top, 12)
             }
-            .multilineTextAlignment(.center).frame(maxWidth: 340).frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 72)
+            .multilineTextAlignment(.center).padding(.horizontal, 20).padding(.vertical, 28).frame(maxWidth: .infinity).card(Radius.widget).padding(.horizontal, Space.page).padding(.vertical, 8)
             .animation(.smooth(duration: 0.25), value: step).animation(.smooth(duration: 0.25), value: slow)
         }
         .background(Style.page.ignoresSafeArea())
@@ -96,7 +96,7 @@ struct TailscaleView: View {
         case .noVPN: button(L("連接 VPN")) { run { await session.toggle() } }
         case .login:
             button(L("登入"), waits: wanted) { login() }
-            if !(session.settings.tailscale?.authKey ?? "").isEmpty, !wanted { Button(L("用 Auth Key 登入")) { run { try await store.api.tailscaleLogin(byKey: true) } }.font(.subheadline).disabled(busy) }
+            if !(session.settings.tailscale?.authKey ?? "").isEmpty, !wanted { Button(L("用 Auth Key 登入")) { run { try await store.api.tailscaleLogin(byKey: true) } }.buttonStyle(PillStyle(kind: .tinted)).disabled(busy) }
         case .connecting: ProgressView().controlSize(.large)
         default: EmptyView()
         }
@@ -104,9 +104,8 @@ struct TailscaleView: View {
     private func button(_ title: String, waits: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack { Text(title).opacity(busy || waits ? 0 : 1); if busy || waits { ProgressView().tint(Style.sign) } }
-                .font(.headline).foregroundStyle(Style.sign).frame(maxWidth: 240).frame(height: 50).background(Style.accentDeep, in: .capsule).contentShape(.capsule)
         }
-        .buttonStyle(.plain).disabled(busy || waits || session.isWorking)
+        .buttonStyle(PillStyle()).disabled(busy || waits || session.isWorking)
     }
     /// One press: the link that is there, or a new one that opens as soon as it comes.
     private func login() {
