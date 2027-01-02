@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The groups as cards. A card grows in place to choose a node.
+/// The groups as cards. `PickerLayer` shows the nodes of one.
 struct GroupsView: View {
     enum Kind: CaseIterable {
         case service, region, nodes
@@ -10,9 +10,8 @@ struct GroupsView: View {
     @Environment(Store.self) private var store
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var still
-    @Namespace private var space
     @State private var kind = Kind.service
-    @State private var open = UserDefaults.standard.string(forKey: "group")
+    @State private var reason: Reason?
     @State private var search = ""
     private let columns = [GridItem(.flexible(), spacing: Space.gap), GridItem(.flexible(), spacing: Space.gap)]
 
@@ -38,29 +37,18 @@ struct GroupsView: View {
             }
             .refreshable { await store.refresh() }
         }
-        .accessibilityHidden(open != nil)
-        .task { if FrameMeter.isWanted { await measure() } }
-        .overlay {
-            if let group = groups.first(where: { $0.name == open }) {
-                ZStack {
-                    Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { show(nil) }.accessibilityHidden(true)
-                    NodePicker(group: group) { show(nil) }
-                        .matchedGeometryEffect(id: group.name, in: space)
-                        .padding(.horizontal, 16).padding(.vertical, 24)
-                }
-                .transition(.opacity)
-            }
-        }
-        .toolbar(open == nil ? .visible : .hidden, for: .tabBar)
+        .accessibilityHidden(session.picking != nil)
+        .reason($reason)
+        .task { if let group = FrameMeter.group { await measure(group) } }
     }
 
-    private func measure() async {
-        let meter = FrameMeter(), group = "默認代理"
+    private func measure(_ group: String) async {
+        let meter = FrameMeter()
         try? await Task.sleep(for: .seconds(4))
         await meter.run("idle") {}
         for _ in 0..<3 {
             await meter.run("open") { show(group) }
-            await meter.run("choose") { Task { await store.select(["日本 01", "香港 02", "新加坡 01"].randomElement()!, in: group) } }
+            await meter.run("choose") { Task { await store.select(store.snapshot.nodes[group]?.all?.prefix(12).randomElement() ?? "", in: group) } }
             await meter.run("close") { show(nil) }
         }
         show(group)
@@ -70,7 +58,7 @@ struct GroupsView: View {
         print("FRAMES done"); fflush(stdout)
     }
 
-    private func show(_ name: String?) { withAnimation(still ? nil : .spring(duration: 0.35, bounce: 0.15)) { open = name } }
+    private func show(_ name: String?) { session.picking = name }
 
     @ViewBuilder private var empty: some View {
         if store.config?.runMode == .direct {
@@ -86,8 +74,6 @@ struct GroupsView: View {
             ForEach(shown) { group in
                 Button { show(group.name) } label: { GroupCard(group: group) }
                     .buttonStyle(.plain)
-                    .matchedGeometryEffect(id: group.name, in: space, isSource: open != group.name)
-                    .opacity(open == group.name ? 0 : 1)
             }
         }
         .overlay { if shown.isEmpty { Text(L("這個分類沒有代理組")).font(.subheadline).foregroundStyle(Style.quiet).padding(.top, 80) } }
@@ -100,8 +86,9 @@ struct GroupsView: View {
                 .padding(.horizontal, Space.card).frame(height: 42).card(Radius.tile)
             LazyVGrid(columns: columns, spacing: Space.gap) {
                 ForEach(all, id: \.self) { name in
-                    Button { store.test([name]) } label: { NodeTile(name: name, chosen: false, onPage: true) }
+                    Button { store.test([name]) } label: { NodeTile(store: store, name: name, chosen: false, onPage: true).equatable().frame(height: 64) }
                         .buttonStyle(.plain).disabled(store.progress != nil).accessibilityHint(L("測速"))
+                        .modifier(NodeMenu(name: name, reason: $reason))
                 }
             }
         }
@@ -130,7 +117,7 @@ private struct GroupCard: View {
 }
 
 /// The delay, or a word for groups that do not use a node now.
-private struct GroupState: View {
+struct GroupState: View {
     @Environment(Store.self) private var store
     let group: Proxy
     var body: some View {
@@ -147,118 +134,17 @@ private struct GroupState: View {
 struct GroupIcon: View {
     let group: Proxy
     var size: CGFloat = 32
+    @State private var picture: UIImage?
     var body: some View {
+        let url = group.icon.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
         Group {
-            if let url = group.icon.flatMap(URL.init(string:)), url.scheme == "https" {
-                AsyncImage(url: url) { $0.resizable().scaledToFit().clipShape(.rect(cornerRadius: 7, style: .continuous)) } placeholder: { symbol }
-            } else { symbol }
+            if let image = picture ?? url.flatMap(Icons.known) { Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 7, style: .continuous)) } else { symbol }
         }
         .frame(width: size, height: size).accessibilityHidden(true)
+        .task(id: url) { if let url { picture = await Icons.load(url) } }
     }
     private var symbol: some View {
         Image(systemName: GroupLook.symbol(group.name)).font(.system(size: size * 0.47, weight: .medium)).foregroundStyle(Style.accent)
             .frame(width: size, height: size).background(Style.fill.opacity(0.12), in: .rect(cornerRadius: size * 0.28, style: .continuous))
-    }
-}
-
-private struct NodeTile: View {
-    @Environment(Store.self) private var store
-    let name: String
-    let chosen: Bool
-    /// A card of its own on the page, and not a tile inside one.
-    var onPage = false
-    @State private var reason: String?
-    var body: some View {
-        let info = store.snapshot.nodes[name]
-        let busy = store.testing.contains(name), tested = info?.isBuiltIn != true || info?.type == "Direct"
-        VStack(alignment: .leading, spacing: 7) {
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(chosen ? Style.accent : Style.text).lineLimit(1).truncationMode(.middle)
-            HStack(spacing: 4) {
-                Text(info?.now ?? info?.type ?? "").font(.caption).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 4)
-                if tested { Group { if onPage { DelayLabel(delay: store.delay(of: name), busy: busy) } else { DelayBadge(delay: store.delay(of: name), busy: busy) } }.layoutPriority(1) }
-            }
-        }
-        .padding(.horizontal, 11).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(TileBack(chosen: chosen, onPage: onPage))
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(chosen ? .isSelected : [])
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.tile))
-        .contextMenu {
-            if info?.isGroup == false, store.isOnline {
-                Button(L("測速"), systemImage: "bolt") { store.test([name]) }.disabled(store.progress != nil)
-                // The core knows nodes of a provider only inside it.
-                if info?.provider == nil { Button(L("查看失敗原因"), systemImage: "questionmark.circle") { Task { reason = await store.reason(name) } } }
-            }
-        }
-        .alert(name, isPresented: Binding { reason != nil } set: { if !$0 { reason = nil } }) { Button(L("好")) {} } message: { Text(reason ?? "") }
-    }
-}
-
-private struct TileBack: ViewModifier {
-    let chosen: Bool
-    let onPage: Bool
-    func body(content: Content) -> some View {
-        if onPage { content.card(Radius.tile) } else {
-            content.background(chosen ? Style.fill.opacity(0.14) : Style.tile, in: .rect(cornerRadius: Radius.tile, style: .continuous))
-                .overlay { if chosen { RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(Style.fill.opacity(0.35), lineWidth: 0.5) } }
-        }
-    }
-}
-
-/// A group's card after it has grown: the route on top, its nodes below.
-struct NodePicker: View {
-    @Environment(Store.self) private var store
-    let group: Proxy
-    let close: () -> Void
-    @State private var changed = 0
-    /// How tall the nodes are, so that a small group gets a small card. Two to a row is a first guess.
-    @State private var height: CGFloat?
-    /// The nodes come when the card has grown: laying out hundreds of them in every frame made it stutter.
-    @State private var grown = false
-
-    var body: some View {
-        let testable = store.snapshot.testable(in: group)
-        VStack(spacing: 16) {
-            HStack(spacing: 12) {
-                GroupIcon(group: group, size: 36)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(group.name).font(.title3.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1)
-                    Text(group.now ?? group.type).font(.subheadline).foregroundStyle(Style.quiet).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                round("bolt.fill", L("測速本組")) { store.test(testable) }.disabled(testable.isEmpty || store.progress != nil || !store.isOnline)
-                round("xmark", L("關閉"), action: close)
-            }
-            GroupRoute(group: group.name)
-            ScrollView {
-                if grown { LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    ForEach(names, id: \.self) { name in
-                        Button { pick(name) } label: { NodeTile(name: name, chosen: group.now == name) }
-                            .buttonStyle(.plain).disabled(!group.isSelectable)
-                    }
-                }
-                .background { GeometryReader { box in Color.clear.onChange(of: box.size.height, initial: true) { _, new in height = new } } }
-                .transition(.opacity) }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: height ?? CGFloat((names.count + 1) / 2) * 74)
-        }
-        .padding(16)
-        .background(Style.card, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
-        .clipShape(.rect(cornerRadius: Radius.sheet, style: .continuous))
-        .accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
-        .sensoryFeedback(.success, trigger: changed)
-        .task { try? await Task.sleep(for: .milliseconds(280)); withAnimation(.easeOut(duration: 0.18)) { grown = true } }
-    }
-
-    private var names: [String] { var seen: Set<String> = []; return (group.all ?? []).filter { seen.insert($0).inserted } }
-    private func pick(_ name: String) {
-        guard name != group.now else { return }
-        Task { if await store.select(name, in: group.name) { changed += 1 } }
-    }
-    private func round(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.subheadline.weight(.medium)).foregroundStyle(Style.text).frame(width: 44, height: 44).contentShape(.circle).glass(Circle()) }
-            .buttonStyle(.plain).accessibilityLabel(title)
     }
 }

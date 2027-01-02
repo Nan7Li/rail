@@ -139,3 +139,129 @@ struct GroupRoute: View {
         RailRoute(stops: stops, motion: !store.isOnline ? .off : busy ? .testing : moves ? .moving : .idle, failed: store.isOnline && dead ? names.count : nil)
     }
 }
+
+/// One line that splits at points: every branch is a group, and its station the node in use.
+/// A train only runs on a branch that carries something, or that is being tested.
+struct RailYard<State: View>: View {
+    struct Line: Equatable, Identifiable { var group: String; var node: String; var motion: RailRoute.Motion; var failed: Bool; var id: String { group } }
+    let lines: [Line]
+    let off: Bool
+    @ViewBuilder let state: (String) -> State
+
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.isShown) private var shown
+
+    var body: some View {
+        GeometryReader { box in
+            let track = Yard(size: box.size, count: max(1, lines.count))
+            ZStack(alignment: .topLeading) {
+                YardTrack(track: track, lines: lines, off: off)
+                if shown, !still {
+                    ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                        if line.motion == .moving || line.motion == .testing {
+                            YardTrain(points: track.points(index), returns: line.motion == .testing).id("\(line.motion) \(index) \(lines.count)").transition(.opacity)
+                        }
+                    }
+                }
+                Text("iPhone").font(.caption).foregroundStyle(Style.quiet).fixedSize().position(x: track.start.x + 12, y: track.start.y + 19)
+                ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(line.group).font(.subheadline.weight(.medium)).foregroundStyle(Style.text).lineLimit(1)
+                            Text(line.node).font(.footnote).foregroundStyle(line.failed ? Style.bad : Style.quiet).lineLimit(1).truncationMode(.middle).contentTransition(.opacity)
+                        }
+                        Spacer(minLength: 0)
+                        state(line.group)
+                    }
+                    .frame(width: max(0, box.size.width - track.end - 14), height: track.row, alignment: .leading)
+                    .offset(x: track.end + 14, y: track.row * CGFloat(index))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .animation(.smooth(duration: 0.3), value: lines)
+        }
+    }
+}
+
+/// Where the rails lie.
+private struct Yard: Equatable {
+    let size: CGSize
+    let count: Int
+    var row: CGFloat { size.height / CGFloat(count) }
+    var start: CGPoint { CGPoint(x: 7, y: size.height / 2) }
+    var points: CGFloat { 34 }
+    var end: CGFloat { min(122, size.width * 0.36) }
+    func y(_ index: Int) -> CGFloat { row * (CGFloat(index) + 0.5) }
+    /// The branch behind the points, without the common line.
+    func branch(_ index: Int) -> Path {
+        let bend = end - 18, middle = (points + bend) / 2
+        return Path { path in
+            path.move(to: CGPoint(x: points, y: start.y))
+            path.addCurve(to: CGPoint(x: bend, y: y(index)), control1: CGPoint(x: middle, y: start.y), control2: CGPoint(x: middle, y: y(index)))
+            path.addLine(to: CGPoint(x: end, y: y(index)))
+        }
+    }
+    /// The whole way of a train in small steps.
+    func points(_ index: Int) -> [CGPoint] {
+        let path = branch(index)
+        return [start] + (0...28).compactMap { path.trimmedPath(from: 0, to: max(0.001, CGFloat($0) / 28)).currentPoint }
+    }
+}
+
+private struct YardTrack: View {
+    let track: Yard
+    let lines: [RailYard<EmptyView>.Line]
+    let off: Bool
+    init<State: View>(track: Yard, lines: [RailYard<State>.Line], off: Bool) {
+        self.track = track; self.off = off
+        self.lines = lines.map { .init(group: $0.group, node: $0.node, motion: $0.motion, failed: $0.failed) }
+    }
+    var body: some View {
+        Canvas { context, _ in
+            let trunk = Path { $0.move(to: track.start); $0.addLine(to: CGPoint(x: track.points, y: track.start.y)) }
+            func rails(_ path: Path, _ color: Color) {
+                context.stroke(path, with: .color(Style.quiet.opacity(off ? 0.2 : 0.28)), style: StrokeStyle(lineWidth: 10, dash: [1.5, 4.5]))
+                context.stroke(path, with: .color(color), lineWidth: 6)
+                context.stroke(path, with: .color(Style.card), lineWidth: 3.2)
+            }
+            // Quiet branches first, so that the busy ones lie on top where they meet.
+            for index in lines.indices.sorted(by: { busy($0) ? false : busy($1) }) { rails(track.branch(index), lines[index].failed ? Style.bad.opacity(0.6) : busy(index) ? Style.fill : Style.fill.opacity(0.4)) }
+            rails(trunk, off || lines.isEmpty ? Style.faint : Style.fill)
+            station(context, track.start, off ? Style.faint : Style.fill, false)
+            for index in lines.indices { station(context, CGPoint(x: track.end, y: track.y(index)), lines[index].failed ? Style.bad : Style.fill, lines[index].failed) }
+        }
+        .accessibilityHidden(true)
+    }
+    private func busy(_ index: Int) -> Bool { lines[index].motion == .moving || lines[index].motion == .testing }
+    private func station(_ context: GraphicsContext, _ at: CGPoint, _ color: Color, _ failed: Bool) {
+        let circle = Path(ellipseIn: CGRect(x: at.x - 6, y: at.y - 6, width: 12, height: 12))
+        context.fill(circle, with: .color(Style.card)); context.stroke(circle, with: .color(color), lineWidth: 2.5)
+        guard failed else { return }
+        context.stroke(Path { $0.move(to: CGPoint(x: at.x - 2.2, y: at.y - 2.2)); $0.addLine(to: CGPoint(x: at.x + 2.2, y: at.y + 2.2)); $0.move(to: CGPoint(x: at.x + 2.2, y: at.y - 2.2)); $0.addLine(to: CGPoint(x: at.x - 2.2, y: at.y + 2.2)) }, with: .color(color), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+    }
+}
+
+private struct YardTrain: View {
+    let points: [CGPoint]
+    let returns: Bool
+    @State private var there = false
+    var body: some View {
+        TrainShape().fill(Style.text, style: FillStyle(eoFill: true)).frame(width: 20, height: 8)
+            .modifier(Along(points: points, share: there ? 1 : 0))
+            .onAppear { withAnimation((returns ? Animation.easeInOut(duration: 1) : .linear(duration: 2.6)).repeatForever(autoreverses: returns)) { there = true } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Carries a small view along a line, turned the way the line goes.
+private struct Along: GeometryEffect {
+    let points: [CGPoint]
+    var share: Double
+    var animatableData: Double { get { share } set { share = newValue } }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        guard points.count > 1 else { return ProjectionTransform() }
+        let at = min(max(share, 0), 1) * Double(points.count - 1), index = min(Int(at), points.count - 2), part = at - Double(index)
+        let a = points[index], b = points[index + 1]
+        return ProjectionTransform(CGAffineTransform(translationX: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part).rotated(by: atan2(b.y - a.y, b.x - a.x)).translatedBy(x: -size.width / 2, y: -size.height / 2))
+    }
+}

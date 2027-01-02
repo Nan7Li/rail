@@ -10,11 +10,9 @@ struct OverviewView: View {
     @State private var editing = UserDefaults.standard.bool(forKey: "edit")
     @State private var adding = UserDefaults.standard.bool(forKey: "gallery")
     @State private var dragged: UUID?
-    @State private var picking: Picking?
     @State private var watching: HomeWidget?
     @State private var resetting = false
     @State private var shown = true
-    private struct Picking: Identifiable { let id: String }
 
     var body: some View {
         NavigationStack {
@@ -48,11 +46,6 @@ struct OverviewView: View {
                 Button(L("恢復預設佈局"), role: .destructive) { withAnimation(.snappy) { widgets = HomeWidget.standard } }
             } message: { Text(L("你加入和移動過的小組件會換回原來的樣子。")) }
             .sheet(item: $watching) { widget in WatchChoice(chosen: widget.nodes ?? []) { nodes in change(widget.id) { $0.nodes = nodes } } }
-            .sheet(item: $picking) { item in
-                if let group = store.snapshot.nodes[item.id] {
-                    NodePicker(group: group) { picking = nil }.padding(.top, 8).presentationDetents([.medium, .large]).presentationBackground(Style.card)
-                }
-            }
             .sensoryFeedback(.impact, trigger: editing)
             .onAppear(perform: load)
             .onChange(of: saved) { load() }
@@ -72,7 +65,7 @@ struct OverviewView: View {
     }
 
     private func tile(_ widget: HomeWidget) -> some View {
-        WidgetView(widget: widget) { picking = Picking(id: $0) }
+        WidgetView(widget: widget) { session.picking = $0 }
             // While editing, a touch moves the widget and does not use it.
             .overlay { if editing { Color.white.opacity(0.001) } }
             .contentShape(.rect(cornerRadius: WidgetView.corner))

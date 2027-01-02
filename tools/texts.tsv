@@ -529,5 +529,21 @@ DNS 查詢、緩存命中和響應時間，只計算首頁打開時的查詢。	
 失敗	失败	Failed
 記憶體，上限 50 MB	内存，上限 50 MB	Memory, 50 MB at most
 運行時間	运行时间	Uptime
-內核正常	内核正常	Core running
-內核未運行	内核未运行	Core not running
+優秀	优秀	Excellent
+良好	良好	Good
+一般	一般	Fair
+偏慢	偏慢	Slow
+很慢	很慢	Very slow
+連得比較久。請確認現在用的節點能上網，或換一個節點再試。	连得比较久。请确认现在用的节点能上网，或换一个节点再试。	This is taking long. Check that the current node works, or try another one.
+連得比較久。請打開下面的「透過代理連接」再試。	连得比较久。请打开下面的「通过代理连接」再试。	This is taking long. Turn on “Connect through the proxy” below and try again.
+透過代理連接	通过代理连接	Connect through the proxy
+用主要的代理組連接 Tailscale 的伺服器。有些網絡不能直接連接它，會一直停在「正在連接」。	用主要的代理组连接 Tailscale 的服务器。有些网络不能直接连接它，会一直停在「正在连接」。	Reaches the Tailscale servers through the main group. Some networks block them, and the status then stays at “Connecting”.
+有流量	有流量	Active
+剩餘 {0}	剩余 {0}	{0} left
+延遲	延迟	Delay
+{0}/{1} 可用	{0}/{1} 可用	{0}/{1} up
+協議	协议	Protocol
+正常	正常	Running
+沒有回應	没有响应	No answer
+未運行	未运行	Stopped
+{0} 在線	{0} 在线	{0} online

@@ -98,6 +98,12 @@ test('what the app adds: rule sets, DNS and Tailscale', () => {
   assert.match(r.warnings.join(), /Gone/)
 })
 
+test('Tailscale reaches its servers through the main proxy', () => {
+  const dialer = (more, options = {}) => run([], { tailscale: { hostname: 'h', exitNode: '', subnets: [], ...more }, ...options }).config.mesh.tailscale['dialer-proxy']
+  assert.equal(dialer({}), 'Main'); assert.equal(dialer({ proxied: false }), undefined)
+  assert.equal(dialer({ controlURL: 'https://c.test' }), undefined); assert.equal(dialer({ controlURL: 'https://c.test', proxied: true }), 'Main')
+})
+
 test('single switches: names with real addresses, hosts, sniffing and QUIC', () => {
   const extra = { closeOnSwitch: false, sniff: true, blockQUIC: true, realIP: ['+.game.test'], hosts: ['nas.test 192.168.1.2', 'two.test = 1.1.1.1, 1.0.0.1'] }
   const { config } = run([], { extra })

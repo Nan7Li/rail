@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Measures how smoothly the nodes of a group open, for `tools/frames.sh`. Runs only with `-measure YES`.
+/// Measures how smoothly the nodes of a group open, for `tools/frames.sh`. Runs only with `-measure` and the name of a group.
 @MainActor
 final class FrameMeter: NSObject {
-    static var isWanted: Bool { UserDefaults.standard.bool(forKey: "measure") }
+    static var group: String? { UserDefaults.standard.string(forKey: "measure") }
     private var link: CADisplayLink?
     private var observer: CFRunLoopObserver?
     private var last = 0.0, woke = 0.0

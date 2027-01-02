@@ -19,7 +19,7 @@ struct WidgetView: View {
     @ViewBuilder private var content: some View {
         switch widget.kind {
         case .power: PowerWidget(size: widget.size).padding(Space.page)
-        case .route: RouteWidget().padding(Space.page)
+        case .route: RouteWidget(size: widget.size).padding(Space.page)
         case .speed: SpeedWidget(size: widget.size)
         case .mode: ModeWidget(size: widget.size).padding(Space.page)
         case .group: GroupWidget(name: widget.group, size: widget.size, pick: pick).padding(Space.page)
@@ -187,21 +187,44 @@ private struct ModeWidget: View {
 private struct RouteWidget: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
+    let size: HomeWidget.Size
     var body: some View {
         Button { session.tab = .proxies } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(L("目前路線")).font(.headline).foregroundStyle(Style.text)
                     Spacer()
-                    if let node = store.mainNode, store.isOnline { DelayLabel(delay: store.delay(of: node), busy: store.testing.contains(node)) }
+                    if size == .large { if !store.moving.isEmpty { Pill(text: L("有流量"), color: Style.good).transition(.opacity) } }
+                    else if let node = store.mainNode, store.isOnline { DelayLabel(delay: store.delay(of: node), busy: store.testing.contains(node)) }
                 }
-                Spacer(minLength: 8)
-                GroupRoute(group: store.isOnline ? store.mainGroup?.name : nil)
-                Spacer(minLength: 0)
+                if size == .large { GroupYard().padding(.top, 10) } else {
+                    Spacer(minLength: 8)
+                    GroupRoute(group: store.isOnline ? store.mainGroup?.name : nil)
+                    Spacer(minLength: 0)
+                }
             }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The main groups side by side, each with the node it uses now.
+private struct GroupYard: View {
+    static let most = 5
+    @Environment(Store.self) private var store
+    var body: some View {
+        let all = store.snapshot.visibleGroups(mode: store.config?.runMode).filter { !GroupLook.isRegion($0.name) }
+        let groups = store.isOnline ? Array(([store.mainGroup].compactMap { $0 } + all.filter { $0.name != store.mainGroup?.name }).prefix(Self.most)) : []
+        RailYard(lines: groups.map(line), off: !store.isOnline) { group in
+            if let group = store.snapshot.nodes[group] { GroupState(group: group) }
+        }
+        .overlay { if groups.isEmpty { Text(store.isOnline ? L("現在是直連模式") : L("連接後會在這裡顯示。")).font(.footnote).foregroundStyle(Style.quiet) } }
+    }
+    private func line(_ group: Proxy) -> RailYard.Line {
+        let node = store.snapshot.route(from: group.name).last ?? group.name
+        let busy = store.testing.contains(node), dead = !busy && store.delay(of: node).tier == .failed && store.snapshot.nodes[node]?.isBuiltIn == false
+        return .init(group: group.name, node: node == group.name ? group.type : node, motion: busy ? .testing : store.moving.contains(group.name) ? .moving : .idle, failed: dead)
     }
 }
 
@@ -222,7 +245,7 @@ private struct SpeedWidget: View {
             }
             .padding([.horizontal, .top], Space.page)
             if store.isOnline {
-                if shown { SpeedCurves(both: size != .small).padding(.top, 8) } else { Spacer() }
+                if !shown { Spacer() } else if size == .small { SpeedDots().padding([.horizontal, .bottom], Space.page).padding(.top, 12) } else { SpeedCurves(both: true).padding(.top, 8) }
                 if size == .large, let total = store.total {
                     HStack { Text(L("本次下載 \(bytes(total.down).text)")); Spacer(); Text(L("本次上傳 \(bytes(total.up).text)")) }
                         .font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).padding(.horizontal, Space.page).padding(.vertical, Space.gap)
@@ -248,6 +271,27 @@ private struct SpeedWidget: View {
     }
     private struct Tight: LabelStyle { func makeBody(configuration: Configuration) -> some View { HStack(spacing: 4) { configuration.icon; configuration.title } } }
     private struct Line: Shape { func path(in box: CGRect) -> Path { Path { $0.move(to: CGPoint(x: 0, y: box.midY)); $0.addLine(to: CGPoint(x: box.maxX, y: box.midY)) } } }
+}
+
+/// Each column is a second, the last one is now.
+private struct SpeedDots: View {
+    @Environment(Store.self) private var store
+    private let columns = 16, rows = 6
+    var body: some View {
+        let past = Array(store.history.suffix(columns).map(\.down)), top = max(past.max() ?? 0, 1024)
+        Canvas { context, size in
+            let wide = size.width / CGFloat(columns), high = size.height / CGFloat(rows), side = min(4.5, wide * 0.7, high * 0.7)
+            for column in 0..<columns {
+                let index = column - (columns - past.count), value = index >= 0 ? past[index] : 0
+                let lit = value > 0 ? max(1, Int((Double(value) / Double(top) * Double(rows)).rounded(.up))) : 0
+                for row in 0..<rows {
+                    let dot = CGRect(x: (CGFloat(column) + 0.5) * wide - side / 2, y: size.height - (CGFloat(row) + 0.5) * high - side / 2, width: side, height: side)
+                    context.fill(Path(ellipseIn: dot), with: .color(row < lit ? Style.fill.opacity(column == columns - 1 ? 1 : 0.55) : Color(.tertiarySystemFill)))
+                }
+            }
+        }
+        .frame(maxHeight: .infinity).accessibilityHidden(true)
+    }
 }
 
 private struct SpeedCurves: View {
@@ -302,6 +346,7 @@ private struct Curve: View {
 private struct UsageWidget: View {
     @Environment(Store.self) private var store
     @Environment(\.isShown) private var shown
+    @Environment(Library.self) private var library
     /// The last answer stays readable while the VPN is off.
     @AppStorage("usage") private var saved = Data()
     @State private var usage: Usage?
@@ -314,12 +359,13 @@ private struct UsageWidget: View {
                     Title(L("今日流量")); Spacer(minLength: 4)
                     Number(value: today.number, unit: today.unit)
                     Text(L("本月 \(bytes(usage.month.total).text)")).font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1)
+                    if let left { Text(L("剩餘 \(left)")).font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1) }
                     split(usage.today).padding(.top, 10)
                 } else {
                     HStack(alignment: .top) { column(L("今日"), usage.today, .title); column(L("本月"), usage.month, .title3); column(L("累計"), usage.all, .title3) }
                     Spacer(minLength: 8)
                     split(usage.month)
-                    HStack(spacing: 14) { Key(color: Style.fill, text: L("代理")); Key(color: Style.good, text: L("直連")); Spacer(); Text(L("本月")).font(.caption).foregroundStyle(Style.quiet) }.padding(.top, 9)
+                    HStack(spacing: 14) { Key(color: Style.fill, text: L("代理")); Key(color: Style.good, text: L("直連")); Spacer(); Text(left.map { L("剩餘 \($0)") } ?? L("本月")).font(.caption.monospacedDigit()).foregroundStyle(Style.quiet) }.padding(.top, 9)
                 }
             } else {
                 Title(L("流量統計")); Spacer(minLength: 4)
@@ -335,6 +381,8 @@ private struct UsageWidget: View {
             }
         }
     }
+    /// Only some subscriptions say how much there is.
+    private var left: String? { library.selected?.usage.flatMap { $0.total > 0 ? bytes(max(0, $0.total - $0.used)).text : nil } }
     private func split(_ sum: Usage.Sum) -> some View { ShareBar(parts: [(sum.total - sum.direct, Style.fill), (sum.direct, Style.good)]) }
     private func column(_ title: String, _ sum: Usage.Sum, _ font: Font) -> some View {
         let text = bytes(sum.total)
@@ -350,7 +398,7 @@ private struct DelayWidget: View {
     var body: some View {
         let node = store.isOnline ? store.mainNode : nil, delay = node.map { store.delay(of: $0) } ?? Delay.untested, busy = node.map { store.testing.contains($0) } ?? false
         Button { if let node { store.test([node]) } } label: {
-            HStack(spacing: Space.page) {
+            if size == .small { compact(node, delay, busy) } else { HStack(spacing: Space.page) {
                 VStack(spacing: 2) {
                     ZStack {
                         Gauge(share: share(delay), color: Style.color(delay))
@@ -361,17 +409,28 @@ private struct DelayWidget: View {
                     Text(node ?? L("未連接")).font(.footnote).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle)
                 }
                 .aspectRatio(0.95, contentMode: .fit)
-                if size != .small {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(L("節點延遲")).font(.headline).foregroundStyle(Style.text)
-                        trend(node)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L("節點延遲")).font(.headline).foregroundStyle(Style.text)
+                    trend(node)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect) }
         }
         .buttonStyle(.plain).disabled(node == nil || store.progress != nil).accessibilityElement(children: .combine).accessibilityHint(L("測速"))
+    }
+    private func compact(_ node: String?, _ delay: Delay, _ busy: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack { Title(L("延遲")); Spacer(minLength: 4); if busy { ProgressView().controlSize(.small) } else if node != nil { Pill(text: delay.word, color: Style.color(delay)) } }
+            Spacer(minLength: 4)
+            HStack(alignment: .bottom) {
+                if case .measured(let ms) = delay { Number(value: "\(ms)", unit: "ms") } else { Number(value: "—") }
+                Spacer(minLength: 4)
+                SignalBars(lit: delay.bars, color: Style.color(delay))
+            }
+            Text(node ?? L("未連接")).font(.footnote).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle).padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(.rect)
     }
     /// A full ring is a quick answer; it is empty where delays begin to count as high.
     private func share(_ delay: Delay) -> Double { if case .measured(let ms) = delay { max(0.06, 1 - Double(ms) / Double(Delay.highFrom)) } else { 0 } }
@@ -393,32 +452,92 @@ private struct DelayWidget: View {
     }
 }
 
+private struct SignalBars: View {
+    let lit: Int
+    let color: Color
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(1...5, id: \.self) { bar in Capsule().fill(bar <= lit ? color : Color(.tertiarySystemFill)).frame(width: 5, height: 6 + CGFloat(bar) * 4.5) }
+        }
+        .animation(.smooth(duration: 0.3), value: lit).padding(.bottom, 5).accessibilityHidden(true)
+    }
+}
+
 struct NodesWidget: View {
-    static let most = 8
+    static let most = 12
     @Environment(Store.self) private var store
     let names: [String]?
     let size: HomeWidget.Size
+    @State private var looking: Node?
+    private struct Node: Identifiable { let id: String }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: Space.tile), count: 3)
     var body: some View {
         // Until the user chooses, the first ones of the configuration.
-        let shown = Array((names.flatMap { $0.isEmpty ? nil : $0 } ?? Array(store.allTestable.prefix(Self.most))).prefix(size == .large ? Self.most : 3))
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
+        let shown = Array((names.flatMap { $0.isEmpty ? nil : $0 } ?? Array(store.allTestable.prefix(Self.most))).prefix(size == .large ? Self.most : 6))
+        let up = store.isOnline ? shown.filter { if case .measured = store.delay(of: $0) { true } else { false } }.count : 0
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 Text(L("節點監控")).font(.headline).foregroundStyle(Style.text)
+                if up > 0 { Pill(text: L("\(up)/\(shown.count) 可用"), color: Style.good) }
                 Spacer()
                 Button { store.test(shown.filter { store.snapshot.nodes[$0] != nil }) } label: { Image(systemName: "bolt").font(.subheadline.weight(.medium)).foregroundStyle(Style.accent).frame(width: 32, height: 28).contentShape(.rect) }
                     .buttonStyle(.plain).disabled(!store.isOnline || store.progress != nil || shown.isEmpty).accessibilityLabel(L("測速"))
             }
-            if shown.isEmpty { Spacer(); Text(L("連接後會在這裡顯示。")).font(.footnote).foregroundStyle(Style.quiet); Spacer() }
-            ForEach(shown, id: \.self) { name in
-                let delay = store.isOnline ? store.delay(of: name) : .untested
-                HStack(spacing: 10) {
-                    Circle().fill(Style.color(delay)).frame(width: 7, height: 7)
-                    Text(name).font(.subheadline).foregroundStyle(Style.text).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 8)
-                    DelayBadge(delay: store.isOnline && store.snapshot.nodes[name] == nil ? .missing : delay, busy: store.testing.contains(name))
+            if shown.isEmpty { Spacer(); Text(L("連接後會在這裡顯示。")).font(.footnote).foregroundStyle(Style.quiet); Spacer() } else {
+                // Rows share the height, whatever the number of nodes.
+                let rows = size == .large ? 4 : 2
+                Grid(horizontalSpacing: Space.tile, verticalSpacing: Space.tile) {
+                    ForEach(0..<rows, id: \.self) { row in
+                        GridRow { ForEach(0..<3, id: \.self) { column in
+                            let index = row * 3 + column
+                            if index < shown.count { cell(shown[index]) } else { Color.clear }
+                        } }
+                    }
                 }
-                .frame(maxHeight: .infinity).accessibilityElement(children: .combine)
             }
+        }
+        .sheet(item: $looking) { NodeSheet(name: $0.id).presentationDetents([.medium]).presentationBackground(Style.page) }
+    }
+    private func cell(_ name: String) -> some View {
+        let used = store.isOnline && name == store.mainNode
+        let delay: Delay = !store.isOnline ? .untested : store.snapshot.nodes[name] == nil ? .missing : store.delay(of: name)
+        return Button { looking = Node(id: name) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.footnote.weight(.medium)).foregroundStyle(used ? Style.accent : Style.text).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 4) {
+                    Circle().fill(Style.color(delay)).frame(width: 6, height: 6)
+                    Text(store.testing.contains(name) ? "···" : delay.label).font(.caption.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            .padding(.horizontal, 9).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(used ? Style.fill.opacity(0.12) : Style.tile, in: .rect(cornerRadius: Radius.tile, style: .continuous))
+            .overlay { if used { RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(Style.fill.opacity(0.6), lineWidth: 1) } }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityElement(children: .combine)
+    }
+}
+
+/// More about one node of the widget.
+private struct NodeSheet: View {
+    @Environment(Store.self) private var store
+    let name: String
+    @State private var reason: String?
+    @State private var busy = false
+    var body: some View {
+        let info = store.snapshot.nodes[name], past = info?.history?.suffix(8).map { Delay(milliseconds: $0.delay).label } ?? []
+        NavigationStack {
+            List {
+                LabeledContent(L("延遲")) { DelayLabel(delay: store.delay(of: name), busy: store.testing.contains(name)) }
+                if let type = info?.type { LabeledContent(L("協議"), value: type) }
+                if past.count > 1 { LabeledContent(L("最近 \(past.count) 次")) { Text(past.joined(separator: "  ")).font(.footnote.monospacedDigit()) } }
+                Button(L("測速"), systemImage: "bolt") { store.test([name]) }.disabled(!store.isOnline || store.progress != nil || info == nil)
+                if info != nil, info?.provider == nil {
+                    Button { busy = true; Task { reason = await store.reason(name); busy = false } } label: { LabeledContent { if busy { ProgressView() } } label: { Label(L("查看失敗原因"), systemImage: "questionmark.circle") } }.disabled(!store.isOnline || busy)
+                    if let reason { Text(reason).font(.footnote).foregroundStyle(Style.quiet) }
+                }
+            }
+            .settings(name)
         }
     }
 }
@@ -545,7 +664,7 @@ private struct CoreWidget: View {
         let memory = store.memory.map(bytes)
         HStack(spacing: Space.page) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) { Circle().fill(color).frame(width: 8, height: 8); Text(state).font(.subheadline.weight(.medium)).foregroundStyle(Style.text).lineLimit(1) }
+                HStack { Title(L("內核")); Spacer(minLength: 4); Pill(text: state, color: color) }
                 Spacer(minLength: 4)
                 Number(value: memory?.number ?? "—", unit: memory?.unit ?? "")
                 ProgressView(value: min(1, Double(store.memory ?? 0) / Double(limit))).tint(Style.info).padding(.top, 6)
@@ -563,9 +682,9 @@ private struct CoreWidget: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
     private var state: String {
-        switch store.status { case .running: L("內核正常"); case .connecting: L("正在連接"); case .offline: L("內核沒有回應"); case .stopped: L("內核未運行") }
+        switch store.status { case .running: L("正常"); case .connecting: L("正在連接"); case .offline: L("沒有回應"); case .stopped: L("未運行") }
     }
-    private var color: Color { switch store.status { case .running: Style.good; case .connecting: Style.slow; case .offline: Style.bad; case .stopped: Style.faint } }
+    private var color: Color { switch store.status { case .running: Style.good; case .connecting: Style.slow; case .offline: Style.bad; case .stopped: Style.quiet } }
 }
 
 // MARK: Shortcuts
@@ -621,7 +740,7 @@ private struct TailscaleWidget: View {
         let online = status?.state == "running" ? status?.peers.filter(\.online) ?? [] : []
         Button { session.open(.tailscale) } label: {
             VStack(alignment: .leading, spacing: 6) {
-                HStack { Text("Tailscale").font(.headline).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 4); Circle().fill(online.isEmpty ? Style.faint : Style.good).frame(width: 8, height: 8) }
+                HStack { Text("Tailscale").font(.headline).foregroundStyle(Style.text).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 4); if size != .small, !online.isEmpty { Pill(text: L("\(online.count) 在線"), color: Style.good) } }
                 if !on || status?.state != "running" {
                     Spacer(minLength: 0); Text(!on ? L("未開啟") : status?.title ?? L("未連接")).font(.subheadline).foregroundStyle(Style.quiet)
                 } else if size == .small { Spacer(minLength: 0); Number(value: "\(online.count)"); Text(L("部裝置在線")).font(.footnote).foregroundStyle(Style.quiet) } else {
@@ -633,7 +752,7 @@ private struct TailscaleWidget: View {
         .buttonStyle(.plain)
         .task(id: on && store.isOnline && shown) {
             if !on || !store.isOnline { status = nil }
-            while on, store.isOnline, shown, !Task.isCancelled { status = (try? await store.api.tailscale()) ?? status; try? await Task.sleep(for: .seconds(15)) }
+            while on, store.isOnline, shown, !Task.isCancelled { if let new = try? await store.api.tailscale(), new != status { status = new }; try? await Task.sleep(for: .seconds(15)) }
         }
     }
 }

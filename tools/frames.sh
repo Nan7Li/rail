@@ -14,7 +14,7 @@ xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/Rail.app
 sleep 15 # a phone that has just started is busy with itself
 for round in 1 2 3; do
   echo "round $round"
-  xcrun simctl launch --console-pty --terminate-running-process "$id" io.github.nan7li.rail -tab proxies -demo -nodes 300 -measure YES > "frames-$round.log" 2>&1 & app=$!
+  xcrun simctl launch --console-pty --terminate-running-process "$id" io.github.nan7li.rail -tab proxies -demo -nodes 300 -measure 默認代理 > "frames-$round.log" 2>&1 & app=$!
   if [ $round = 3 ]; then sleep 4; sample Rail 12 -file sample.txt > /dev/null 2>&1 || true; fi
   for _ in $(seq 40); do grep -q "FRAMES done" "frames-$round.log" && break; sleep 1; done
   kill $app 2>/dev/null || true

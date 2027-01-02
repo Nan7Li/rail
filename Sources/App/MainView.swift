@@ -15,6 +15,7 @@ struct MainView: View {
             MoreView().tabItem { Label(L("更多"), systemImage: "ellipsis") }.tag(AppTab.more)
         }
         .id(ObjectIdentifier(store))
+        .overlay { PickerLayer() }
         .alert(L("操作沒有成功"), isPresented: Binding { store.problem != nil } set: { if !$0 { store.problem = nil } }) {
             Button(L("好")) {}
         } message: { Text(store.problem ?? "") }

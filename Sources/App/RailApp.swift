@@ -32,6 +32,8 @@ final class Session {
     private(set) var settings = CoreSettings()
     private(set) var isWorking = false
     var tab = AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .home
+    /// The group whose nodes are open.
+    var picking = UserDefaults.standard.string(forKey: "group")
     /// What is open inside the last tab.
     var morePath: [MorePage] = UserDefaults.standard.string(forKey: "page").flatMap { MorePage(rawValue: $0) }.map { [$0] } ?? []
     private(set) var automation = Automation()

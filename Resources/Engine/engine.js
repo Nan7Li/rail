@@ -278,9 +278,12 @@ var engine = (() => {
     root.dns = { ...old, enable: true, nameserver: dns.servers, 'default-nameserver': ['223.5.5.5', '1.1.1.1'], 'enhanced-mode': dns.realIP ? 'redir-host' : 'fake-ip' }
     for (const key of ['fallback', 'nameserver-policy', 'proxy-server-nameserver', 'direct-nameserver']) delete root.dns[key]
   }
-  // The core itself sends the addresses and names of the network there.
+  // The core itself sends the addresses and names of the network there. It would reach the servers of Tailscale without a proxy,
+  // which many networks do not let through. A server of one's own may be at home, so it is reached directly unless the user says otherwise.
   function addTailscale(root, t) {
-    root.mesh = { tailscale: { enable: true, hostname: t.hostname || 'rail-iphone', 'state-dir': 'rail-tailscale', 'accept-routes': t.acceptRoutes ?? t.subnets.length > 0, ...(t.authKey ? { 'auth-key': t.authKey } : {}), ...(t.controlURL ? { 'control-url': t.controlURL } : {}), ...(t.exitNode ? { 'exit-node': t.exitNode } : {}) } }
+    const target = mainTarget(root), proxied = t.proxied ?? !t.controlURL
+    const dialer = proxied && target && !['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'COMPATIBLE', 'TAILSCALE'].includes(target) ? { 'dialer-proxy': target } : {}
+    root.mesh = { tailscale: { enable: true, hostname: t.hostname || 'rail-iphone', 'state-dir': 'rail-tailscale', 'accept-routes': t.acceptRoutes ?? t.subnets.length > 0, ...(t.authKey ? { 'auth-key': t.authKey } : {}), ...(t.controlURL ? { 'control-url': t.controlURL } : {}), ...(t.exitNode ? { 'exit-node': t.exitNode } : {}), ...dialer } }
     prependRules(root, t.subnets.map(subnet => `${subnet.includes(':') ? 'IP-CIDR6' : 'IP-CIDR'},${subnet},TAILSCALE,no-resolve`))
   }
   function addExtra(root, x, warnings) {
@@ -297,9 +300,14 @@ var engine = (() => {
       root.hosts = { ...(isMap(root.hosts) ? root.hosts : {}), [name]: values.length > 1 ? values : values[0] }
     }
   }
+  /** The policy that catches everything else. */
+  function mainTarget(root) {
+    const last = [...list(root, 'rules')].reverse().find(r => /^MATCH,/i.test(r))
+    return last && last.split(',')[1].trim()
+  }
   function addMitm(root, m) {
     const modules = (m.modules || []).filter(x => x.on), names = new Set()
-    const last = [...list(root, 'rules')].reverse().find(r => /^MATCH,/i.test(r)), target = last && last.split(',')[1].trim()
+    const target = mainTarget(root)
     root.mitm = {
       enable: true, 'decrypt-tls': true, 'auto-quic-block': m.blockQUIC,
       // The first entry that matches decides.

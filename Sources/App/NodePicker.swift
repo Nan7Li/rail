@@ -1,0 +1,191 @@
+import SwiftUI
+
+/// The nodes of a group, over the whole app. Opening it only scales and fades the finished card:
+/// nothing behind it or inside it is laid out again on the way.
+struct PickerLayer: View {
+    @Environment(Session.self) private var session
+    @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        let group = session.picking.flatMap { store.snapshot.nodes[$0] }
+        ZStack {
+            if let group {
+                Color.black.opacity(0.35).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true).transition(.opacity)
+                NodePicker(group: group, close: close)
+                    .padding(.horizontal, Space.page).padding(.vertical, 24)
+                    .transition(still ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+            }
+        }
+        .animation(still ? .linear(duration: 0.15) : .spring(duration: 0.28, bounce: 0.1), value: group?.name)
+    }
+    private func close() { session.picking = nil }
+}
+
+struct NodePicker: View {
+    @Environment(Store.self) private var store
+    let group: Proxy
+    let close: () -> Void
+    @State private var changed = 0
+    /// Shown as chosen at once, before the core has answered.
+    @State private var picked: String?
+    @State private var reason: Reason?
+    private static let row: CGFloat = 60
+    private static let columns = [GridItem(.flexible(), spacing: Space.tile), GridItem(.flexible(), spacing: Space.tile)]
+
+    var body: some View {
+        let names = names, rows = CGFloat((names.count + 1) / 2), now = picked ?? group.now
+        VStack(spacing: 14) {
+            HStack(spacing: 10) {
+                GroupIcon(group: group, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(group.name).font(.title3.weight(.semibold)).foregroundStyle(Style.text).lineLimit(1)
+                    Text(now ?? group.type).font(.subheadline).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 0)
+                TestButton(group: group)
+                RoundButton(symbol: "xmark", title: L("關閉"), action: close)
+            }
+            GroupRoute(group: group.name)
+            ScrollView {
+                // Every row has the same height, so the size of the card is known without measuring the nodes.
+                LazyVGrid(columns: Self.columns, spacing: Space.tile) {
+                    ForEach(names, id: \.self) { name in
+                        Button { pick(name) } label: { NodeTile(store: store, name: name, chosen: now == name).equatable().frame(height: Self.row) }
+                            .buttonStyle(.plain).disabled(!group.isSelectable)
+                            .modifier(NodeMenu(name: name, reason: $reason))
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: max(0, rows * (Self.row + Space.tile) - Space.tile))
+            .clipShape(.rect(cornerRadius: Radius.tile, style: .continuous))
+        }
+        .padding(Space.page)
+        .background(Style.card, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
+        .reason($reason)
+        .accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
+        .sensoryFeedback(.success, trigger: changed)
+    }
+
+    private var names: [String] { var seen: Set<String> = []; return (group.all ?? []).filter { seen.insert($0).inserted } }
+    private func pick(_ name: String) {
+        guard name != picked ?? group.now else { return }
+        picked = name
+        Task {
+            if await store.select(name, in: group.name) { changed += 1 }
+            if picked == name { picked = nil }
+        }
+    }
+}
+
+/// On its own, because the progress of a test changes several times a second.
+private struct TestButton: View {
+    @Environment(Store.self) private var store
+    let group: Proxy
+    var body: some View {
+        let names = store.snapshot.testable(in: group)
+        RoundButton(symbol: "bolt.fill", title: L("測速本組")) { store.test(names) }.disabled(names.isEmpty || store.progress != nil || !store.isOnline)
+    }
+}
+
+private struct RoundButton: View {
+    @Environment(\.isEnabled) private var on
+    let symbol: String
+    let title: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.subheadline.weight(.medium)).foregroundStyle(on ? Style.text : Style.faint)
+                .frame(width: 36, height: 36).background(Color(.tertiarySystemFill), in: .circle).frame(width: 44, height: 44).contentShape(.circle)
+        }
+        .buttonStyle(.plain).accessibilityLabel(title)
+    }
+}
+
+/// Holds only what it shows, so a node that did not change is not drawn again.
+struct NodeTile: View, Equatable {
+    let name: String
+    let detail: String
+    let delay: Delay
+    let tested: Bool
+    let busy: Bool
+    let chosen: Bool
+    /// A card of its own on the page, and not a tile inside one.
+    let onPage: Bool
+
+    @MainActor init(store: Store, name: String, chosen: Bool, onPage: Bool = false) {
+        let info = store.snapshot.nodes[name]
+        self.name = name; self.chosen = chosen; self.onPage = onPage
+        detail = info?.now ?? info?.type ?? ""
+        delay = store.delay(of: name)
+        tested = info?.isBuiltIn != true || info?.type == "Direct"
+        busy = store.testing.contains(name)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(chosen ? Style.accent : Style.text).lineLimit(1).truncationMode(.middle)
+            HStack(spacing: 4) {
+                Text(detail).font(.caption).foregroundStyle(Style.quiet).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                if tested { Group { if onPage { DelayLabel(delay: delay, busy: busy) } else { DelayBadge(delay: delay, busy: busy) } }.layoutPriority(1) }
+            }
+        }
+        .padding(.horizontal, 11).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .modifier(TileBack(chosen: chosen, onPage: onPage))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+private struct TileBack: ViewModifier {
+    let chosen: Bool
+    let onPage: Bool
+    func body(content: Content) -> some View {
+        if onPage { content.card(Radius.tile) } else { content.background(chosen ? Style.fill.opacity(0.14) : Style.tile, in: .rect(cornerRadius: Radius.tile, style: .continuous)) }
+    }
+}
+
+struct Reason { let name: String; let text: String }
+
+/// What a long press on a node offers.
+struct NodeMenu: ViewModifier {
+    @Environment(Store.self) private var store
+    let name: String
+    @Binding var reason: Reason?
+    func body(content: Content) -> some View {
+        content
+            .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.tile))
+            .contextMenu {
+                let info = store.snapshot.nodes[name]
+                if info?.isGroup == false, store.isOnline {
+                    Button(L("測速"), systemImage: "bolt") { store.test([name]) }.disabled(store.progress != nil)
+                    // The core knows nodes of a provider only inside it.
+                    if info?.provider == nil { Button(L("查看失敗原因"), systemImage: "questionmark.circle") { Task { reason = Reason(name: name, text: await store.reason(name)) } } }
+                }
+            }
+    }
+}
+
+extension View {
+    /// One alert for all nodes of a page.
+    func reason(_ reason: Binding<Reason?>) -> some View {
+        alert(reason.wrappedValue?.name ?? "", isPresented: Binding { reason.wrappedValue != nil } set: { if !$0 { reason.wrappedValue = nil } }) { Button(L("好")) {} } message: { Text(reason.wrappedValue?.text ?? "") }
+    }
+}
+
+/// The pictures of groups, small and ready to draw. Without this each card loads and unpacks the full picture every time it appears.
+@MainActor
+enum Icons {
+    private static let kept = NSCache<NSURL, UIImage>()
+    static func known(_ url: URL) -> UIImage? { kept.object(forKey: url as NSURL) }
+    static func load(_ url: URL) async -> UIImage? {
+        if let image = known(url) { return image }
+        guard let (data, _) = try? await URLSession.shared.data(from: url), let whole = UIImage(data: data), whole.size.width > 0, whole.size.height > 0 else { return nil }
+        let scale = min(1, 120 / max(whole.size.width, whole.size.height))
+        guard let small = await whole.byPreparingThumbnail(ofSize: CGSize(width: whole.size.width * scale, height: whole.size.height * scale)) else { return nil }
+        kept.setObject(small, forKey: url as NSURL)
+        return small
+    }
+}

@@ -19,6 +19,8 @@ struct TailscaleView: View {
     @State private var leaving = false
     @State private var status: TailscaleStatus?
     @State private var problem: String?
+    @State private var since = Date.now
+    @State private var slow = false
 
     private var on: Bool { session.isDemo || session.settings.tailscaleOn == true }
 
@@ -61,6 +63,8 @@ struct TailscaleView: View {
                         LabeledContent(L("這部手機的名稱"), value: own.name)
                         ForEach(own.addrs, id: \.self) { ip in Button { copy(ip) } label: { LabeledContent { Image(systemName: "doc.on.doc") } label: { Text(ip).font(.footnote.monospaced()).foregroundStyle(Style.text) } } }
                     }
+                } else if status.state == "starting", slow {
+                    Text(proxied ? L("連得比較久。請確認現在用的節點能上網，或換一個節點再試。") : L("連得比較久。請打開下面的「透過代理連接」再試。")).font(.footnote).foregroundStyle(Style.slow)
                 } else if let url = status.login.url.flatMap(URL.init) {
                     Button(L("在瀏覽器登入"), systemImage: "person.badge.key") { openURL(url) }
                 } else if status.state == "needsLogin" {
@@ -101,6 +105,9 @@ struct TailscaleView: View {
 
     @ViewBuilder private var options: some View {
         Section {
+            Toggle(L("透過代理連接"), isOn: Binding { proxied } set: { new in save { $0.tailscale = $0.tailscale ?? .init(); $0.tailscale?.proxied = new }; draft.proxied = new }).disabled(busy)
+        } footer: { Text(L("用主要的代理組連接 Tailscale 的伺服器。有些網絡不能直接連接它，會一直停在「正在連接」。")) }
+        Section {
             LabeledContent(L("這部手機的名稱")) { TextField("rail-iphone", text: $draft.hostname).multilineTextAlignment(.trailing) }
             SecureField("Auth Key", text: Binding { draft.authKey ?? "" } set: { draft.authKey = $0 })
             TextField(L("自架伺服器網址"), text: Binding { draft.controlURL ?? "" } set: { draft.controlURL = $0 }).keyboardType(.URL)
@@ -112,6 +119,7 @@ struct TailscaleView: View {
     }
 
     private var accepts: Bool { session.settings.tailscale?.acceptRoutes ?? !(session.settings.tailscale?.subnets ?? []).isEmpty }
+    private var proxied: Bool { session.settings.tailscale?.proxied ?? (session.settings.tailscale?.controlURL ?? "").isEmpty }
     private var form: CoreSettings.Tailscale {
         func clean(_ text: String?) -> String? { let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""; return text.isEmpty ? nil : text }
         var new = session.settings.tailscale ?? .init()
@@ -135,7 +143,15 @@ struct TailscaleView: View {
     }
     private func read() async {
         guard store.isOnline else { return }
-        do { status = try await store.api.tailscale(); problem = nil } catch { if status == nil { problem = error.localizedDescription } }
+        do {
+            // Only what changed draws the page again.
+            let new = try await store.api.tailscale()
+            if new.state != status?.state { since = .now }
+            if new != status { status = new }
+            let late = new.state == "starting" && since.timeIntervalSinceNow < -15
+            if late != slow { slow = late }
+            problem = nil
+        } catch { if status == nil { problem = error.localizedDescription } }
     }
 }
 

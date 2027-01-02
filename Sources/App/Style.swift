@@ -57,6 +57,25 @@ extension Delay {
     }
 }
 
+extension Delay {
+    /// How good it is on a scale of five, and in a word.
+    var bars: Int {
+        guard case .measured(let ms) = self else { return 0 }
+        return ms < Self.slowFrom / 2 ? 5 : ms < Self.slowFrom ? 4 : ms < Self.slowFrom * 2 ? 3 : ms < Self.highFrom ? 2 : 1
+    }
+    var word: String { switch bars { case 5: L("優秀"); case 4: L("良好"); case 3: L("一般"); case 2: L("偏慢"); case 1: L("很慢"); default: label } }
+}
+
+/// One word on a state that matters.
+struct Pill: View {
+    let text: String
+    let color: Color
+    var body: some View {
+        Text(text).font(.caption.weight(.medium)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.8)
+            .padding(.horizontal, 8).padding(.vertical, 3).background(color.opacity(0.12), in: .capsule)
+    }
+}
+
 /// A dot says how good it is, the words stay quiet so that the name next to them comes first.
 struct StateDot: View {
     let text: String

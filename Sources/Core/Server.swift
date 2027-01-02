@@ -26,6 +26,8 @@ struct CoreSettings: Codable, Equatable, Sendable {
         var acceptRoutes: Bool?
         var authKey: String?
         var controlURL: String?
+        /// Reaches the servers of Tailscale through the main proxy. Nil does so unless there is a server of the user's own.
+        var proxied: Bool?
     }
     /// Single switches that the engine adds to the configuration.
     struct Extra: Codable, Equatable, Sendable {
