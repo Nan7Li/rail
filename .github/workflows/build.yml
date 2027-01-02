@@ -11,15 +11,19 @@ on:
         description: Only open every page, without the core and the app file
         type: boolean
         default: false
+      frames:
+        description: Only measure how smoothly the nodes of a group open
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: build-${{ inputs.quick }}-${{ github.ref }}
+  group: build-${{ inputs.quick }}-${{ inputs.frames }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   # Takes about a quarter of an hour, but only when the version of the core changes.
   core:
-    if: ${{ !inputs.quick }}
+    if: ${{ !inputs.quick && !inputs.frames }}
     strategy: {fail-fast: false, matrix: {target: [host, ios]}}
     runs-on: macos-26
     timeout-minutes: 50
@@ -41,7 +45,15 @@ jobs:
       - uses: actions/cache@v4
         with: {path: build/core, key: "concord-host-${{ hashFiles('tools/concord.sh') }}"}
       - run: bash tools/${{ matrix.test }}.sh
+  frames:
+    if: ${{ inputs.frames }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/frames.sh
   pages:
+    if: ${{ !inputs.frames }}
     runs-on: macos-26
     timeout-minutes: 15
     steps:

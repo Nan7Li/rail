@@ -39,6 +39,7 @@ struct GroupsView: View {
             .refreshable { await store.refresh() }
         }
         .accessibilityHidden(open != nil)
+        .task { if FrameMeter.isWanted { await measure() } }
         .overlay {
             if let group = groups.first(where: { $0.name == open }) {
                 ZStack {
@@ -51,6 +52,22 @@ struct GroupsView: View {
             }
         }
         .toolbar(open == nil ? .visible : .hidden, for: .tabBar)
+    }
+
+    private func measure() async {
+        let meter = FrameMeter(), group = "默認代理"
+        try? await Task.sleep(for: .seconds(4))
+        await meter.run("idle") {}
+        for _ in 0..<3 {
+            await meter.run("open") { show(group) }
+            await meter.run("choose") { Task { await store.select(["日本 01", "香港 02", "新加坡 01"].randomElement()!, in: group) } }
+            await meter.run("close") { show(nil) }
+        }
+        show(group)
+        try? await Task.sleep(for: .seconds(1))
+        await meter.run("test", seconds: 3) { store.test(store.allTestable) }
+        store.stopTesting()
+        print("FRAMES done"); fflush(stdout)
     }
 
     private func show(_ name: String?) { withAnimation(still ? nil : .spring(duration: 0.35, bounce: 0.15)) { open = name } }

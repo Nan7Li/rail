@@ -10,7 +10,7 @@ actor Demo: Controlling {
         ("香港 01", "Hysteria2", 42), ("香港 02", "Vless", 38), ("香港 03", "Trojan", 65), ("日本 01", "Hysteria2", 58), ("日本 02", "Vless", 91),
         ("新加坡 01", "Shadowsocks", 76), ("新加坡 02", "Trojan", 212), ("美國 01", "Vless", 168), ("美國 02", "Tuic", 340), ("德國 01", "WireGuard", 905),
         ("英國 01", "Trojan", 0), ("台灣 01", "Hysteria2", nil),
-    ]
+    ] + (0..<UserDefaults.standard.integer(forKey: "nodes")).map { ("🇯🇵 日本 東京 \($0) | IEPL x1.5", "Hysteria2", 40 + $0 * 7 % 900) }
 
     /// Made-up profiles, kept in a folder of their own.
     @MainActor static func fill(_ library: Library) async throws {
