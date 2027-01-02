@@ -11,7 +11,7 @@ struct GroupsView: View {
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var kind = Kind.service
-    @State private var reason: Reason?
+    @State private var asked: String?
     @State private var search = ""
     private let columns = [GridItem(.flexible(), spacing: Space.gap), GridItem(.flexible(), spacing: Space.gap)]
 
@@ -30,15 +30,12 @@ struct GroupsView: View {
             .background(Style.page.ignoresSafeArea())
             .navigationTitle(L("代理"))
             .toolbar {
-                Button { store.progress == nil ? store.test(store.allTestable) : store.stopTesting() } label: {
-                    if let progress = store.progress { Text("\(progress.done)/\(progress.total)").monospacedDigit() } else { Image(systemName: "bolt") }
-                }
-                .disabled(!store.isOnline).accessibilityLabel(store.progress == nil ? L("測速全部") : L("停止測速"))
+                TestAllButton()
             }
             .refreshable { await store.refresh() }
         }
         .accessibilityHidden(session.picking != nil)
-        .reason($reason)
+        .nodeMenu($asked)
         .task { if let group = FrameMeter.group { await measure(group) } }
     }
 
@@ -86,12 +83,23 @@ struct GroupsView: View {
                 .padding(.horizontal, Space.card).frame(height: 42).card(Radius.tile)
             LazyVGrid(columns: columns, spacing: Space.gap) {
                 ForEach(all, id: \.self) { name in
-                    Button { store.test([name]) } label: { NodeTile(store: store, name: name, chosen: false, onPage: true).equatable().frame(height: 64) }
-                        .buttonStyle(.plain).disabled(store.progress != nil).accessibilityHint(L("測速"))
-                        .modifier(NodeMenu(name: name, reason: $reason))
+                    NodeTile(store: store, name: name, chosen: false, onPage: true).equatable().frame(height: 64)
+                        .onTapGesture { if store.progress == nil { store.test([name]) } }.onLongPressGesture { asked = name }
+                        .accessibilityHint(L("測速")).accessibilityAction(named: L("更多操作")) { asked = name }
                 }
             }
         }
+    }
+}
+
+/// On its own, so that the progress of a test does not draw the page again.
+private struct TestAllButton: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        Button { store.progress == nil ? store.test(store.allTestable) : store.stopTesting() } label: {
+            if let progress = store.progress { Text("\(progress.done)/\(progress.total)").monospacedDigit() } else { Image(systemName: "bolt") }
+        }
+        .disabled(!store.isOnline).accessibilityLabel(store.progress == nil ? L("測速全部") : L("停止測速"))
     }
 }
 

@@ -83,7 +83,7 @@ struct StateDot: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(text).font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1).contentTransition(.numericText())
+            Text(text).font(.footnote.monospacedDigit()).foregroundStyle(Style.quiet).lineLimit(1)
         }
         .fixedSize().accessibilityElement(children: .combine)
     }
@@ -94,7 +94,7 @@ struct DelayLabel: View {
     var busy = false
     var body: some View {
         if busy { ProgressView().controlSize(.mini) } else {
-            StateDot(text: delay.label, color: Style.color(delay)).animation(.smooth(duration: 0.25), value: delay)
+            StateDot(text: delay.label, color: Style.color(delay))
         }
     }
 }
@@ -123,10 +123,9 @@ struct DelayBadge: View {
     var busy = false
     var body: some View {
         Text(busy ? "···" : delay.label).font(.caption.weight(.medium).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(busy ? Style.quiet : Style.color(delay)).contentTransition(.numericText())
+            .foregroundStyle(busy ? Style.quiet : Style.color(delay))
             .frame(minWidth: 44).padding(.horizontal, 6).padding(.vertical, 3)
             .background((busy ? Style.quiet : Style.color(delay)).opacity(0.11), in: .rect(cornerRadius: Radius.badge, style: .continuous))
-            .animation(.smooth(duration: 0.25), value: delay).animation(.smooth(duration: 0.25), value: busy)
             .accessibilityLabel(busy ? L("測試中") : delay.label)
     }
 }

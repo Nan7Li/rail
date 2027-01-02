@@ -322,7 +322,7 @@ final class Store {
                         if Task.isCancelled { break }
                         found[name] = delay
                         next()
-                        if shown.duration(to: .now) > .milliseconds(250) { show(found); found = [:]; shown = .now }
+                        if shown.duration(to: .now) > .milliseconds(400) { show(found); found = [:]; shown = .now }
                     }
                     if !Task.isCancelled { show(found) }
                 }

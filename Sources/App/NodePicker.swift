@@ -29,7 +29,7 @@ struct NodePicker: View {
     @State private var changed = 0
     /// Shown as chosen at once, before the core has answered.
     @State private var picked: String?
-    @State private var reason: Reason?
+    @State private var asked: String?
     private static let row: CGFloat = 60
     private static let columns = [GridItem(.flexible(), spacing: Space.tile), GridItem(.flexible(), spacing: Space.tile)]
 
@@ -51,9 +51,9 @@ struct NodePicker: View {
                 // Every row has the same height, so the size of the card is known without measuring the nodes.
                 LazyVGrid(columns: Self.columns, spacing: Space.tile) {
                     ForEach(names, id: \.self) { name in
-                        Button { pick(name) } label: { NodeTile(store: store, name: name, chosen: now == name).equatable().frame(height: Self.row) }
-                            .buttonStyle(.plain).disabled(!group.isSelectable)
-                            .modifier(NodeMenu(name: name, reason: $reason))
+                        NodeTile(store: store, name: name, chosen: now == name).equatable().frame(height: Self.row)
+                            .onTapGesture { if group.isSelectable { pick(name) } }.onLongPressGesture { asked = name }
+                            .accessibilityAction(named: L("更多操作")) { asked = name }
                     }
                 }
             }
@@ -63,7 +63,7 @@ struct NodePicker: View {
         }
         .padding(Space.page)
         .background(Style.card, in: .rect(cornerRadius: Radius.sheet, style: .continuous))
-        .reason($reason)
+        .nodeMenu($asked)
         .accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
         .sensoryFeedback(.success, trigger: changed)
     }
@@ -135,7 +135,7 @@ struct NodeTile: View, Equatable {
         .padding(.horizontal, 11).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .modifier(TileBack(chosen: chosen, onPage: onPage))
         .contentShape(.rect)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityElement(children: .combine).accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -147,32 +147,28 @@ private struct TileBack: ViewModifier {
     }
 }
 
-struct Reason { let name: String; let text: String }
-
-/// What a long press on a node offers.
-struct NodeMenu: ViewModifier {
+/// What a long press on a node offers. One for the whole page: a menu on each of hundreds of nodes takes long to set up.
+private struct NodeMenu: ViewModifier {
     @Environment(Store.self) private var store
-    let name: String
-    @Binding var reason: Reason?
+    @Binding var asked: String?
+    @State private var reason: (name: String, text: String)?
     func body(content: Content) -> some View {
         content
-            .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.tile))
-            .contextMenu {
+            .confirmationDialog(asked ?? "", isPresented: Binding { asked != nil } set: { if !$0 { asked = nil } }, titleVisibility: .visible, presenting: asked) { name in
                 let info = store.snapshot.nodes[name]
                 if info?.isGroup == false, store.isOnline {
-                    Button(L("測速"), systemImage: "bolt") { store.test([name]) }.disabled(store.progress != nil)
+                    Button(L("測速")) { store.test([name]) }
                     // The core knows nodes of a provider only inside it.
-                    if info?.provider == nil { Button(L("查看失敗原因"), systemImage: "questionmark.circle") { Task { reason = Reason(name: name, text: await store.reason(name)) } } }
+                    if info?.provider == nil { Button(L("查看失敗原因")) { Task { reason = (name, await store.reason(name)) } } }
                 }
             }
+            .alert(reason?.name ?? "", isPresented: Binding { reason != nil } set: { if !$0 { reason = nil } }) { Button(L("好")) {} } message: { Text(reason?.text ?? "") }
+            .sensoryFeedback(.impact, trigger: asked) { $1 != nil }
     }
 }
 
 extension View {
-    /// One alert for all nodes of a page.
-    func reason(_ reason: Binding<Reason?>) -> some View {
-        alert(reason.wrappedValue?.name ?? "", isPresented: Binding { reason.wrappedValue != nil } set: { if !$0 { reason.wrappedValue = nil } }) { Button(L("好")) {} } message: { Text(reason.wrappedValue?.text ?? "") }
-    }
+    func nodeMenu(_ asked: Binding<String?>) -> some View { modifier(NodeMenu(asked: asked)) }
 }
 
 /// The pictures of groups, small and ready to draw. Without this each card loads and unpacks the full picture every time it appears.
