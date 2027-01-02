@@ -33,7 +33,9 @@ struct Tones {
         toggle = accent
     }
 
-    static let names = ["coral", "ink", "cobalt", "violet", "pine"]
+    /// Until the user picks another.
+    static let standard = "ink"
+    static let names = ["ink", "coral", "cobalt", "violet", "pine"]
     static func title(_ name: String) -> String {
         switch name { case "coral": L("珊瑚"); case "ink": L("水墨"); case "night": L("墨底"); case "cobalt": L("鈷藍"); case "violet": L("紫藤"); case "pine": L("松綠"); default: L("自訂") }
     }
@@ -50,14 +52,14 @@ final class Paint: @unchecked Sendable {
     private(set) var iconTones: Tones
 
     private init() {
-        let store = UserDefaults.standard, first = store.string(forKey: "accent") ?? "coral", second = store.string(forKey: "iconColor")
+        let store = UserDefaults.standard, first = store.string(forKey: "accent") ?? Tones.standard, second = store.string(forKey: "iconColor")
         (accent, icon) = (first, second)
         tones = Tones(first); iconTones = Tones(second ?? first)
     }
     /// After a backup was restored.
     @MainActor func load() {
         let store = UserDefaults.standard
-        accent = store.string(forKey: "accent") ?? "coral"; icon = store.string(forKey: "iconColor")
+        accent = store.string(forKey: "accent") ?? Tones.standard; icon = store.string(forKey: "iconColor")
         tones = Tones(accent); iconTones = Tones(icon ?? accent)
     }
     @MainActor func set(accent new: String) { accent = new; tones = Tones(new); if icon == nil { iconTones = tones }; UserDefaults.standard.set(new, forKey: "accent") }

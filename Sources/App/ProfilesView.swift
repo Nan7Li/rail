@@ -21,8 +21,8 @@ struct ProfilesView: View {
                             Text(L("還沒有訂閱")).font(.headline).foregroundStyle(Style.text)
                             Text(L("加入訂閱連結，或掃描二維碼。")).font(.subheadline).foregroundStyle(Style.quiet)
                             HStack(spacing: 10) {
-                                Button(L("新增訂閱")) { adding = true }.buttonStyle(.borderedProminent).tint(Style.accentDeep)
-                                Button(L("掃描二維碼")) { scanning = true }.buttonStyle(.bordered)
+                                Button(L("新增訂閱")) { adding = true }.buttonStyle(PillStyle(height: 38, wide: false))
+                                Button(L("掃描二維碼")) { scanning = true }.buttonStyle(PillStyle(kind: .tinted, height: 38, wide: false))
                             }
                         }
                         .padding(.vertical, 6)

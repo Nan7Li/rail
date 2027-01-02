@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The colours. Surfaces and text are the system's, so both looks and higher contrast come with them; the brand colour is coral until the user picks another.
+/// The colours. Surfaces and text are the system's, so both looks and higher contrast come with them; the accent is ink, black on white and white on black, until the user picks another.
 enum Style {
     static let page = Color(.systemGroupedBackground)
     static let card = Color(.secondarySystemGroupedBackground)
