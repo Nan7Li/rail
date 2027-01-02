@@ -52,6 +52,10 @@ struct NodeDraft {
         let password = NodeField(path: "password", title: L("密碼"), kind: .secret, required: true)
         let uuid = NodeField(path: "uuid", title: "UUID", kind: .secret, required: true)
         let login = [NodeField(path: "username", title: L("使用者名稱")), NodeField(path: "password", title: L("密碼"), kind: .secret)]
+        // Snell 6 shapes its traffic itself. Its mode has to be that of the server.
+        let snell: [NodeField] = values["version"] == "6"
+            ? [NodeField(path: "mode", title: L("模式"), kind: .choice(["unshaped", "unsafe-raw"])), NodeField(path: "userkey", title: L("使用者密鑰"), kind: .secret)]
+            : [NodeField(path: "obfs-opts.mode", title: L("混淆"), kind: .choice(["http", "tls"])), NodeField(path: "obfs-opts.host", title: L("混淆域名"))]
         let own: [NodeField] = switch type {
         case "vless": [uuid, .init(path: "flow", title: L("流控"), kind: .choice(["xtls-rprx-vision"])), .init(path: "packet-encoding", title: L("UDP 編碼"), kind: .choice(["xudp", "packetaddr"]))]
         case "vmess": [uuid, .init(path: "alterId", title: "Alter ID", kind: .number), .init(path: "cipher", title: L("加密"), kind: .choice(["auto", "aes-128-gcm", "chacha20-poly1305", "none"]), required: true)]
@@ -59,8 +63,7 @@ struct NodeDraft {
         case "tuic": [uuid, password, .init(path: "congestion-controller", title: L("擁塞控制"), kind: .choice(["bbr", "cubic", "new_reno"])), .init(path: "udp-relay-mode", title: L("UDP 轉發方式"), kind: .choice(["native", "quic"]))]
         case "hysteria2": [password, .init(path: "ports", title: L("跳躍埠號")), .init(path: "hop-interval", title: L("跳躍間隔（秒）")), .init(path: "up", title: L("上傳頻寬（Mbps）")), .init(path: "down", title: L("下載頻寬（Mbps）")), .init(path: "obfs", title: L("混淆"), kind: .choice(["salamander"])), .init(path: "obfs-password", title: L("混淆密碼"), kind: .secret)]
         case "trojan", "anytls": [password]
-        case "snell": [.init(path: "psk", title: "PSK", kind: .secret, required: true), .init(path: "version", title: L("版本"), kind: .choice(["1", "2", "3", "4", "5"]), required: true), .init(path: "reuse", title: L("重用連線"), kind: .flag),
-                       .init(path: "obfs-opts.mode", title: L("混淆"), kind: .choice(["http", "tls"])), .init(path: "obfs-opts.host", title: L("混淆域名"))]
+        case "snell": [.init(path: "psk", title: "PSK", kind: .secret, required: true), .init(path: "version", title: L("版本"), kind: .choice(["1", "2", "3", "4", "5", "6"]), required: true), .init(path: "reuse", title: L("重用連線"), kind: .flag)] + snell
         case "wireguard": [.init(path: "private-key", title: L("私鑰"), kind: .secret, required: true), .init(path: "public-key", title: L("對方的公鑰"), required: true), .init(path: "pre-shared-key", title: L("預共享密鑰"), kind: .secret),
                            .init(path: "ip", title: L("本機 IPv4"), required: true), .init(path: "ipv6", title: L("本機 IPv6")), .init(path: "mtu", title: "MTU", kind: .number), .init(path: "persistent-keepalive", title: L("保持連線（秒）"), kind: .number)]
         case "ssh": [.init(path: "username", title: L("使用者名稱"), required: true), .init(path: "password", title: L("密碼"), kind: .secret), .init(path: "private-key", title: L("私鑰"), kind: .long), .init(path: "private-key-passphrase", title: L("私鑰的密碼"), kind: .secret), .init(path: "host-key", title: L("伺服器公鑰"), kind: .list)]
@@ -125,6 +128,7 @@ struct NodeDraft {
             case .server: L("這是伺服器用的 decryption，這裡要填客戶端用的 encryption")
             }
         }
+        if type == "snell", text("version") == "6", !(12...255).contains(text("psk").utf8.count) { return L("Snell v6 的 PSK 要有 12 到 255 個字元") }
         return (1...65535).contains(Int(text("port")) ?? 0) ? nil : L("埠號要在 1 到 65535 之間")
     }
 
@@ -147,6 +151,11 @@ struct NodeDraft {
             Self.set(new, at: field.path.split(separator: ".").map(String.init)[...], in: &node)
         }
         if type == "ss", text("plugin") == "v2ray-plugin" { Self.set("websocket", at: ["plugin-opts", "mode"], in: &node) }
+        if type == "snell" {
+            if text("version") != "6" { node["mode"] = nil; node["userkey"] = nil }
+            // The engine refuses a node of version 6 with the old obfuscation.
+            else if ["http", "tls"].contains(text("obfs-opts.mode")) { node["obfs-opts"] = nil }
+        }
         if type == "vless" { node["encryption"] = encryption?.text }
         if choosesSecurity { node["tls"] = security != .none; if security != .reality { node["reality-opts"] = nil } }
         for (network, key) in [("ws", "ws-opts"), ("grpc", "grpc-opts"), ("h2", "h2-opts"), ("xhttp", "xhttp-opts")] where text("network") != network { node[key] = nil }

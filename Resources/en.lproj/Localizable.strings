@@ -674,3 +674,5 @@
 "被標記為" = "Marked as";
 "只列出規則現在會用到的出口。資料來自 ip.net.coffee，由各個節點自己查詢，只供參考。純淨度滿分 100，越高越好。" = "Only the exits your rules use now. Data comes from ip.net.coffee, asked through each node, and is an estimate. Cleanliness goes up to 100; higher is better.";
 "網站看到的 IP：家寬還是機房，有多純淨。分流用到的每個出口各一行，點一下看全部。會向 ip.net.coffee 查詢。" = "The IP that sites see: home line or data center, and how clean it is. One line for each exit your rules use; tap for all. Asks ip.net.coffee.";
+"使用者密鑰" = "User key";
+"Snell v6 的 PSK 要有 12 到 255 個字元" = "The PSK of Snell v6 needs 12 to 255 characters";
