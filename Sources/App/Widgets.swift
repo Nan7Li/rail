@@ -135,10 +135,10 @@ private struct PowerWidget: View {
         let side: CGFloat = size == .small ? 52 : 64
         return Button { Task { await session.toggle() } } label: {
             Group { if session.isWorking || session.vpn.isBusy { ProgressView() } else { Image(systemName: "power").font(.title2.weight(.medium)) } }
-                .foregroundStyle(session.isOn ? Style.sign : Style.quiet).frame(width: side, height: side)
-                .background(session.isOn ? Style.accentDeep : Color(.tertiarySystemFill), in: .circle)
+                .foregroundStyle(session.isOn ? Style.sign : Style.accent).frame(width: side, height: side)
+                .background(session.isOn ? Style.accentDeep : Style.fill.opacity(0.16), in: .circle)
         }
-        .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : L("連接"))
+        .buttonStyle(.plain).disabled(session.isWorking).accessibilityLabel(session.isOn ? L("斷開") : library.selected == nil ? L("加入訂閱") : L("連接"))
     }
     private var title: String {
         if session.isWorking || session.vpn.isBusy { return L("處理中") }
@@ -187,9 +187,13 @@ private struct ModeWidget: View {
 private struct RouteWidget: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
+    @Environment(Library.self) private var library
     let size: HomeWidget.Size
     var body: some View {
-        Button { if session.mode != .direct { session.tab = .proxies } } label: {
+        Button {
+            if library.selected == nil { session.tab = .profiles }
+            else if session.mode != .direct { session.tab = .proxies }
+        } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text(L("目前路線")).font(.headline).foregroundStyle(Style.text)
@@ -215,10 +219,12 @@ private struct RouteWidget: View {
 private struct GroupYard: View {
     static let most = 5
     @Environment(Store.self) private var store
+    @Environment(Library.self) private var library
     var body: some View {
         let all = store.snapshot.visibleGroups(mode: store.config?.runMode).filter { !GroupLook.isRegion($0.name) }
         let groups = store.isOnline ? Array(([store.mainGroup].compactMap { $0 } + all.filter { $0.name != store.mainGroup?.name }).prefix(Self.most)) : []
-        RailYard(lines: groups.map(line), off: !store.isOnline, empty: store.isOnline ? L("現在是直連模式") : L("連接後會在這裡顯示。")) { group in
+        let empty = library.selected == nil ? L("先到「配置」加入訂閱") : store.isOnline ? L("現在是直連模式") : L("連接後會在這裡顯示。")
+        RailYard(lines: groups.map(line), off: !store.isOnline, empty: empty) { group in
             if let group = store.snapshot.nodes[group] { GroupState(group: group) }
         }
     }

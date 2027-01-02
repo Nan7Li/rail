@@ -2,7 +2,17 @@ import SwiftUI
 
 extension View {
     /// The floating glass above the tab bar: what the VPN does now, and the way to switch it.
-    func controlBar(hidden: Bool = false) -> some View { safeAreaInset(edge: .bottom, spacing: 0) { if !hidden { StatusBar() } } }
+    func controlBar(hidden: Bool = false) -> some View { modifier(ControlBar(hidden: hidden)) }
+}
+
+/// Home already has the power widget, so the floating connect button stays off that page.
+private struct ControlBar: ViewModifier {
+    @Environment(Session.self) private var session
+    let hidden: Bool
+    func body(content: Content) -> some View {
+        let idle = !session.isOn && !session.isWorking && !session.vpn.isBusy
+        content.safeAreaInset(edge: .bottom, spacing: 0) { if !hidden, !(idle && session.tab == .home) { StatusBar() } }
+    }
 }
 
 private struct StatusBar: View {
