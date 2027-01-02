@@ -140,13 +140,14 @@ struct GroupRoute: View {
     }
 }
 
+struct YardLine: Equatable, Identifiable { var group: String; var node: String; var motion: RailRoute.Motion; var failed: Bool; var id: String { group } }
+
 /// One line that splits at points: every branch is a group, and its station the node in use.
 /// A train only runs on a branch that carries something, or that is being tested.
-struct RailYard<State: View>: View {
-    struct Line: Equatable, Identifiable { var group: String; var node: String; var motion: RailRoute.Motion; var failed: Bool; var id: String { group } }
-    let lines: [Line]
+struct RailYard<Side: View>: View {
+    let lines: [YardLine]
     let off: Bool
-    @ViewBuilder let state: (String) -> State
+    @ViewBuilder let state: (String) -> Side
 
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.isShown) private var shown
@@ -210,12 +211,8 @@ private struct Yard: Equatable {
 
 private struct YardTrack: View {
     let track: Yard
-    let lines: [RailYard<EmptyView>.Line]
+    let lines: [YardLine]
     let off: Bool
-    init<State: View>(track: Yard, lines: [RailYard<State>.Line], off: Bool) {
-        self.track = track; self.off = off
-        self.lines = lines.map { .init(group: $0.group, node: $0.node, motion: $0.motion, failed: $0.failed) }
-    }
     var body: some View {
         Canvas { context, _ in
             let trunk = Path { $0.move(to: track.start); $0.addLine(to: CGPoint(x: track.points, y: track.start.y)) }

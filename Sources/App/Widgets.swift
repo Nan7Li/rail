@@ -221,7 +221,7 @@ private struct GroupYard: View {
         }
         .overlay { if groups.isEmpty { Text(store.isOnline ? L("現在是直連模式") : L("連接後會在這裡顯示。")).font(.footnote).foregroundStyle(Style.quiet) } }
     }
-    private func line(_ group: Proxy) -> RailYard.Line {
+    private func line(_ group: Proxy) -> YardLine {
         let node = store.snapshot.route(from: group.name).last ?? group.name
         let busy = store.testing.contains(node), dead = !busy && store.delay(of: node).tier == .failed && store.snapshot.nodes[node]?.isBuiltIn == false
         return .init(group: group.name, node: node == group.name ? group.type : node, motion: busy ? .testing : store.moving.contains(group.name) ? .moving : .idle, failed: dead)
