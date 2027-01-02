@@ -88,8 +88,8 @@ const other = net.createServer(s => s.destroy()); await new Promise(r => other.l
 await a.call('rail.load', { config: config({ 'mixed-port': 19096, rail: { httpProxy: 19096 } }) }); assert.equal((await a.call('rail.state')).httpProxy, 0)
 await a.call('rail.load', { config: config() }); other.close(); echo.close()
 // A list from the user's own address, which gets a new date also when it is the same file.
-const served = []; const files = http.createServer((q, s) => { served.push(q.url); s.end(readFileSync('build/core/geosite.dat')) }); await new Promise(r => files.listen(19093, '127.0.0.1', r))
-await a.call('rail.load', { config: config({ rules: ['GEOSITE,cn,DIRECT', 'MATCH,DIRECT'], rail: { lists: { geosite: 'http://127.0.0.1:19093/own.dat', hours: 168 } } }) })
+const served = []; const files = http.createServer((q, s) => { served.push(q.url); s.end(readFileSync('build/core/geosite.dat')) }); await new Promise(r => files.listen(19097, '127.0.0.1', r))
+await a.call('rail.load', { config: config({ rules: ['GEOSITE,cn,DIRECT', 'MATCH,DIRECT'], rail: { lists: { geosite: 'http://127.0.0.1:19097/own.dat', hours: 168 } } }) })
 const site = async () => (await a.call('rail.lists')).find(l => l.kind === 'GEOSITE'), old = await site(); assert.ok(old.size > 1e5)
 await a.call('rail.updateList', { kind: 'GEOSITE' })
 for (let i = 0; i < 40 && (await site()).date <= old.date; i++) await wait(250)
