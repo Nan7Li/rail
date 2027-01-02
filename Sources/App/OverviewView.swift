@@ -96,14 +96,15 @@ struct OverviewView: View {
                 }
             }
             .modifier(Jiggle(on: editing && !still, seed: Double(abs(widget.id.hashValue % 100))))
-            .layoutValue(key: WidgetGrid.SizeKey.self, value: widget.size)
             .onDrag { dragged = widget.id; if !editing { edit(true) }; return NSItemProvider(object: widget.id.uuidString as NSString) }
             .onDrop(of: [.text], delegate: Reorder(target: widget.id, widgets: $widgets, dragged: $dragged))
             .transition(.scale(scale: 0.7).combined(with: .opacity))
+            // Last, because the grid only reads it from the outermost view.
+            .layoutValue(key: WidgetGrid.SizeKey.self, value: widget.size)
     }
 
     private func badge(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.footnote.weight(.bold)).foregroundStyle(Style.text).frame(width: 30, height: 30).glass(Circle()).padding(4).contentShape(.circle)
+        Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Style.text).frame(width: 30, height: 30).glass(Circle()).padding(4).contentShape(.circle)
     }
 
     @ViewBuilder private func options(_ widget: HomeWidget) -> some View {
