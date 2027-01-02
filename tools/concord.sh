@@ -12,6 +12,9 @@ out=core/libconcord-$1.a
 [ ! -f "$out" ] || exit 0
 if [ ! -d concord ]; then git init -q concord; git -C concord fetch -q --depth 1 https://github.com/concord-net/concord $commit; git -C concord checkout -q FETCH_HEAD; fi
 cd concord
+# The list of trusted roots is an empty file in the source. iOS gives the core none of its own, so without this no certificate is trusted there.
+bash tool/fetch_ca_bundle.sh
+[ "$(grep -c "BEGIN CERTIFICATE" assets/ca-certificates.crt)" -gt 100 ]
 # The tests run with the phone's allocator too.
 perl -pi -e 's/all\(target_os = "ios", not\(target_abi = "sim"\)\)/all(target_vendor = "apple", not(target_abi = "sim"))/g' bins/ios/Cargo.toml bins/ios/src/lib.rs
 rustup target add $target > /dev/null 2>&1 || true

@@ -20,6 +20,8 @@ func tunnel() -> Int32? {
 }
 
 setvbuf(stdout, nil, _IONBF, 0)
+// A Mac lends the core its own trusted roots and a phone does not, so the tests do without them too.
+setenv("SSL_CERT_FILE", "/dev/null", 1)
 let words = CommandLine.arguments
 let host = CoreHost(home: URL(filePath: words[1]), port: Int(words[2])!, secret: words[3])
 Task {
