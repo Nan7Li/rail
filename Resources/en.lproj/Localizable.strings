@@ -558,3 +558,6 @@
 "儲存並重新連接 Tailscale？" = "Save and reconnect Tailscale?";
 "儲存並重新連接" = "Save and reconnect";
 "連到 Tailscale 裝置的連線會中斷一下。如果正在登入，要重新打開登入頁。" = "Connections to Tailscale devices drop for a moment. A login in progress has to be opened again.";
+"寫到系統日誌（USB 調試）" = "Write to the system log (USB debugging)";
+"寫到系統日誌？" = "Write to the system log?";
+"用 USB 連接並已信任的電腦，可以看到 Rail 連了哪些網站。斷開 VPN 後會自動關閉。" = "A trusted computer on the USB cable can see which sites Rail connects to. It turns off when the VPN disconnects.";

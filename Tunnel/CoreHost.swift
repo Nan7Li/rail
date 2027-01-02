@@ -6,6 +6,7 @@ actor CoreHost {
     let client = CoreClient()
     let automation: Automation
     private let usage: Usage
+    private let log = SystemLog()
     private let home: URL, port: Int, secret: String
     private var loaded = false, capturing = false
     private var gate: Gate?
@@ -62,11 +63,14 @@ actor CoreHost {
 
     private func answer(_ method: String, _ params: [String: Any]) async throws -> Any {
         switch method {
-        case "rail.state": return ["loaded": loaded, "capturing": capturing]
+        case "rail.state": return ["loaded": loaded, "capturing": capturing, "logging": await log.isOn]
         case "rail.capture":
             let on = params["on"] as? Bool ?? false
             try await client.call("config.patch", ["options": ["mitmCapture": on]])
             capturing = on
+            return [:] as [String: Any]
+        case "rail.log":
+            try await log.set(params["on"] as? Bool ?? false)
             return [:] as [String: Any]
         case "rail.certificate":
             func pem(_ answer: Any) -> String? { ((answer as? [String: Any])?["certificate"] as? [String: Any])?["pem"] as? String }

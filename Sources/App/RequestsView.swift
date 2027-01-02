@@ -209,6 +209,12 @@ struct LogsView: View {
     @Environment(Store.self) private var store
     @State private var level: LogLine.Level?
     @State private var search = ""
+    @State private var logging = false
+    @State private var asking = false
+
+    private func setLogging(_ on: Bool) {
+        Task { do { try await store.api.setLogging(on); logging = on } catch { store.problem = error.localizedDescription } }
+    }
 
     var body: some View {
         let lines = store.logs.reversed().filter { (level == nil || $0.level == level) && (search.isEmpty || $0.text.localizedCaseInsensitiveContains(search)) }
@@ -228,6 +234,8 @@ struct LogsView: View {
         .surface()
         .searchable(text: $search, prompt: L("搜尋日誌")).autocorrectionDisabled()
         .navigationTitle(MorePage.logs.title).navigationBarTitleDisplayMode(.inline)
+        .task(id: store.isOnline) { logging = store.isOnline ? (try? await store.api.isLogging()) ?? false : false }
+        .confirmationDialog(L("寫到系統日誌？"), isPresented: $asking, titleVisibility: .visible) { Button(L("開啟")) { setLogging(true) } } message: { Text(L("用 USB 連接並已信任的電腦，可以看到 Rail 連了哪些網站。斷開 VPN 後會自動關閉。")) }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { store.logsPaused.toggle() } label: { Image(systemName: store.logsPaused ? "play.fill" : "pause.fill") }.accessibilityLabel(store.logsPaused ? L("繼續") : L("暫停"))
@@ -240,6 +248,7 @@ struct LogsView: View {
                         ForEach(LogLine.Level.allCases, id: \.self) { Text($0.rawValue.uppercased()).tag($0.rawValue) }
                     }
                     .pickerStyle(.menu)
+                    Toggle(L("寫到系統日誌（USB 調試）"), isOn: Binding { logging } set: { if $0 { asking = true } else { setLogging(false) } }).disabled(!store.isOnline)
                     ShareLink(L("分享日誌"), item: lines.reversed().map { "\($0.time.formatted(.iso8601)) \($0.level.rawValue) \($0.text)" }.joined(separator: "\n"))
                     Button(L("清空日誌"), systemImage: "trash", role: .destructive) { store.clearLogs() }
                 } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel(L("更多操作"))

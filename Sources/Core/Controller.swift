@@ -63,6 +63,9 @@ protocol Controlling: Sendable {
     func memory() -> AsyncThrowingStream<Memory, Error>
     func connections(every seconds: Int) -> AsyncThrowingStream<ConnectionSnapshot, Error>
     func logs(level: String) -> AsyncThrowingStream<RawLog, Error>
+    /// Whether the log also goes into the log of the system, for a computer on the cable.
+    func isLogging() async throws -> Bool
+    func setLogging(_ on: Bool) async throws
 }
 
 enum ConfigChange: Equatable, Sendable {
@@ -229,6 +232,11 @@ struct Controller: Controlling {
         struct Reply: Decodable { var capturing: Bool }
         return try await link.call("rail.state", timeout: 5, as: Reply.self).capturing
     }
+    func isLogging() async throws -> Bool {
+        struct Reply: Decodable { var logging: Bool }
+        return try await link.call("rail.state", timeout: 5, as: Reply.self).logging
+    }
+    func setLogging(_ on: Bool) async throws { try await link.call("rail.log", ["on": on]) as Data }
     func setCapturing(_ on: Bool) async throws { try await link.call("rail.capture", ["on": on]) as Data }
     func flows() async throws -> [Flow] {
         struct Reply: Decodable { var exchanges: [Flow] }

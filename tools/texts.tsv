@@ -558,3 +558,6 @@ Tailscale 設定	Tailscale 设置	Tailscale settings
 儲存並重新連接 Tailscale？	保存并重新连接 Tailscale？	Save and reconnect Tailscale?
 儲存並重新連接	保存并重新连接	Save and reconnect
 連到 Tailscale 裝置的連線會中斷一下。如果正在登入，要重新打開登入頁。	连到 Tailscale 设备的连接会中断一下。如果正在登录，要重新打开登录页。	Connections to Tailscale devices drop for a moment. A login in progress has to be opened again.
+寫到系統日誌（USB 調試）	写到系统日志（USB 调试）	Write to the system log (USB debugging)
+寫到系統日誌？	写到系统日志？	Write to the system log?
+用 USB 連接並已信任的電腦，可以看到 Rail 連了哪些網站。斷開 VPN 後會自動關閉。	用 USB 连接并已信任的电脑，可以看到 Rail 连了哪些网站。断开 VPN 后会自动关闭。	A trusted computer on the USB cable can see which sites Rail connects to. It turns off when the VPN disconnects.

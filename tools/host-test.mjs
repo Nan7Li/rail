@@ -17,13 +17,13 @@ const config = (extra = {}) => JSON.stringify({ 'mixed-port': 17890, 'external-c
 const stranger = session('wrong'); await new Promise((r, no) => { stranger.socket.on('close', r); setTimeout(no, 3000, Error('a wrong secret was let in')).unref() })
 const a = session()
 await a.call('core.hello', { protocol: { min: 1, max: 1 }, client: { name: 'test', version: '0' } })
-assert.deepEqual(await a.call('rail.state'), { loaded: false, capturing: false })
+assert.deepEqual(await a.call('rail.state'), { loaded: false, capturing: false, logging: false })
 await a.call('rail.load', { config: config() })
 // The core opens this port with the first configuration, a moment after it was accepted.
 for (let i = 0; i < 20; i++) { try { await fetch('http://127.0.0.1:19090/version'); break } catch { await wait(100) } }
 assert.equal((await fetch('http://127.0.0.1:19090/version')).status, 401)
 console.log('version', (await rest('/version')).body)
-assert.deepEqual(await a.call('rail.state'), { loaded: true, capturing: false })
+assert.deepEqual(await a.call('rail.state'), { loaded: true, capturing: false, logging: false })
 for (const path of ['/configs', '/proxies', '/rules', '/providers/proxies', '/providers/rules', '/connections', '/dns/query?name=localhost&type=A']) { const r = await rest(path); console.log(path, r.status, r.body.slice(0, 330)) }
 assert.equal((await rest('/proxies/Main', { method: 'PUT', body: JSON.stringify({ name: 'P 1/香港' }) })).status, 204)
 // A wrong configuration is refused, and the running one stays with its selection.
@@ -45,7 +45,10 @@ assert.equal(await through('/hit'), 'from the module')
 await a.raw('dns.query', { name: 'example.com', type: 'A' }); await wait(500)
 console.log('dns events', JSON.stringify(a.events).slice(0, 400))
 console.log('mitm', JSON.stringify(await a.call('mitm.query', {})).slice(0, 500))
-await a.call('rail.capture', { on: true }); await through('/seen')
+await a.call('rail.capture', { on: true }); await a.call('rail.log', { on: true }); assert.equal((await a.call('rail.state')).logging, true)
+// More batches than the core sends without an answer.
+for (let i = 0; i < 12; i++) { await through('/seen'); await wait(40) }
+await a.call('rail.log', { on: false }); assert.equal((await a.call('rail.state')).logging, false)
 assert.ok(JSON.stringify(await a.call('mitm.query', {})).includes('/seen'))
 const cer = await fetch('http://127.0.0.1:19091' + (await a.call('rail.certificate')).path)
 assert.equal(cer.headers.get('content-type'), 'application/x-x509-ca-cert'); assert.equal(Buffer.from(await cer.arrayBuffer())[0], 0x30)

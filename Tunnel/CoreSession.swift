@@ -40,7 +40,12 @@ final class CoreClient: @unchecked Sendable {
     private func take(_ data: Data) {
         guard let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         if message["method"] as? String == "$/event" {
-            if let data = (message["params"] as? [String: Any])?["data"] { event(data) }
+            guard let params = message["params"] as? [String: Any], let data = params["data"] else { return }
+            event(data)
+            // The core stops after a few batches that nobody confirmed. Not from its own thread.
+            if let sub = params["sub"], let more = try? JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "method": "$/credit", "params": ["sub": sub, "n": 1]]) {
+                DispatchQueue.global(qos: .utility).async { [weak self] in if let self { lock.withLock { self.session }.send(more) } }
+            }
         } else if let id = message["id"] as? Int, let done = lock.withLock({ self.waiting.removeValue(forKey: id) }) {
             if let error = message["error"] as? [String: Any] { done.resume(throwing: CoreSession.Failure(message: error["message"] as? String ?? "\(error)")) }
             else { done.resume(returning: message["result"] ?? [:]) }
@@ -56,6 +61,8 @@ final class CoreClient: @unchecked Sendable {
             if !lock.withLock({ session }).send(message), let done = lock.withLock({ waiting.removeValue(forKey: id) }) { done.resume(throwing: CoreSession.Failure(message: "the core does not listen")) }
         }
     }
+
+    func close() { lock.withLock { session }.close() }
 
     static let hello: [String: Any] = ["protocol": ["min": 1, "max": 1], "client": ["name": "Rail", "version": "1"]]
 }

@@ -101,6 +101,9 @@ actor Demo: Controlling {
     func tailscaleLogout() {}
     func tailscalePing(_ address: String) async throws -> TailscalePing { try await Task.sleep(for: .milliseconds(300)); return TailscalePing(latencyUs: 12_400, path: "direct", via: "192.0.2.4:41641") }
     func updateLists() {}
+    private var logging = false
+    func isLogging() -> Bool { logging }
+    func setLogging(_ on: Bool) { logging = on }
     private var capturing = true
     func isCapturing() -> Bool { capturing }
     func setCapturing(_ on: Bool) { capturing = on }
