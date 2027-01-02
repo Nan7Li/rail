@@ -40,6 +40,11 @@ protocol Controlling: Sendable {
     func automation() async throws -> AutomationStatus
     func setAutomation(_ automation: Automation) async throws
     func revert(_ event: String) async throws
+    /// What the tunnel wrote down. It keeps only the newest.
+    func notices() async throws -> NoticeReport
+    /// The kinds that may interrupt. The tunnel keeps them for starts without the app.
+    func setNotices(_ on: Set<Notice.Kind>) async throws
+    func clearNotices() async throws
     /// How it is now, and again after every change.
     func tailscale() -> AsyncThrowingStream<TailscaleStatus, Error>
     /// With the saved key, or with a link that the status then holds.
@@ -235,6 +240,11 @@ struct Controller: Controlling {
     func automation() async throws -> AutomationStatus { try await link.call("rail.automation") }
     func setAutomation(_ automation: Automation) async throws { try await link.call("rail.setAutomation", Self.object(automation)) as Data }
     func revert(_ event: String) async throws { try await link.call("rail.revert", ["id": event]) as Data }
+    func notices() async throws -> NoticeReport { try await link.call("rail.notices", timeout: 5) }
+    func setNotices(_ on: Set<Notice.Kind>) async throws {
+        try await link.call("rail.setNotices", ["on": on.map(\.rawValue).sorted(), "language": Bundle.main.preferredLocalizations.first ?? "zh-Hant"]) as Data
+    }
+    func clearNotices() async throws { try await link.call("rail.clearNotices") as Data }
     func tailscale() -> AsyncThrowingStream<TailscaleStatus, Error> { CoreLink.stream(server, "mesh.watch", ["network": "tailscale"]) }
     func tailscaleLogin(byKey: Bool) async throws { try await link.call("mesh.login", ["network": "tailscale", "by": byKey ? "authKey" : "link"]) as Data }
     func tailscaleLogout() async throws { try await link.call("mesh.logout", ["network": "tailscale"]) as Data }

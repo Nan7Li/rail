@@ -6,6 +6,8 @@ struct RailApp: App {
     @AppStorage("look") private var look = Look.system
     @Environment(\.scenePhase) private var phase
 
+    init() { NoticeCenter.shared.begin() }
+
     var body: some Scene {
         WindowGroup {
             MainView()
@@ -41,6 +43,9 @@ final class Session {
     /// What is open inside the last tab.
     var morePath: [MorePage] = UserDefaults.standard.string(forKey: "page").flatMap { MorePage(rawValue: $0) }.map { [$0] } ?? []
     private(set) var automation = Automation()
+    /// What may interrupt the user. All of it is written down.
+    private(set) var noticesOn = Set((UserDefaults.standard.stringArray(forKey: "notices") ?? []).compactMap(Notice.Kind.init))
+    private(set) var notices = NoticeLog(folder: nil)
     private(set) var trustedWiFi = UserDefaults.standard.stringArray(forKey: "trustedWiFi") ?? []
     /// A subscription link from another app, waiting for the user to confirm it.
     var incoming: Incoming?
@@ -50,6 +55,7 @@ final class Session {
         let demo = ProcessInfo.processInfo.arguments.contains("-demo")
         library = Library(folder: demo ? .temporaryDirectory.appending(path: UUID().uuidString) : .applicationSupportDirectory.appending(path: "profiles"), engine: .app)
         store = Store(api: try! Controller(vpn.server))
+        notices = Self.log(demo: demo)
         if let data = UserDefaults.standard.data(forKey: "settings"), let old = try? JSONDecoder().decode(CoreSettings.self, from: data) { settings = old }
         if let data = UserDefaults.standard.data(forKey: "automation"), let old = try? JSONDecoder().decode(Automation.self, from: data) { automation = old }
         setTestURL()
@@ -74,13 +80,18 @@ final class Session {
         guard !isWorking else { return }
         store.start()
         // The app was closed between the start of the tunnel and the configuration.
-        Task { if (try? await store.api.isLoaded()) == false { await apply() } }
+        Task {
+            if (try? await store.api.isLoaded()) == false { await apply() }
+            try? await store.api.setNotices(noticesOn)
+            await readNotices()
+        }
     }
 
     func setDemo(_ on: Bool) {
         store.end()
         isDemo = on
         store = Store(api: on ? Demo() : try! Controller(vpn.server))
+        notices = Self.log(demo: on)
         setTestURL()
         follow()
     }
@@ -216,6 +227,32 @@ final class Session {
         } catch { store.problem = error.localizedDescription }
     }
 
+    // MARK: Notifications
+
+    private static func log(demo: Bool) -> NoticeLog { NoticeLog(folder: demo ? nil : .applicationSupportDirectory.appending(path: "notices")) }
+
+    /// Answers with the kinds that the core tells about, nil when it cannot be asked.
+    @discardableResult
+    func readNotices() async -> [Notice.Kind]? {
+        guard isOn, let report = try? await store.api.notices() else { return nil }
+        notices.merge(report.entries)
+        return report.kinds
+    }
+    func setNotice(_ kind: Notice.Kind, _ on: Bool) async {
+        var next = noticesOn
+        if on { next.insert(kind) } else { next.remove(kind) }
+        do {
+            if isOn { try await store.api.setNotices(next) }
+            noticesOn = next
+            if !isDemo { UserDefaults.standard.set(next.map(\.rawValue).sorted(), forKey: "notices") }
+        } catch { store.problem = error.localizedDescription }
+    }
+    func clearNotices() async {
+        notices.clear()
+        if isOn { try? await store.api.clearNotices() }
+    }
+    private func note(_ notice: Notice) { for alert in notices.add(notice, on: noticesOn) { NoticeCenter.shared.show(alert) } }
+
     func setOnDemand(_ on: Bool) async { do { try await vpn.setOnDemand(on, except: trustedWiFi) } catch { store.problem = error.localizedDescription } }
     func setTrustedWiFi(_ names: [String]) async {
         trustedWiFi = names
@@ -266,7 +303,12 @@ final class Session {
     func open(_ page: MorePage) { morePath = [page]; tab = .more }
 
     private func updateDue() async {
-        for profile in library.profiles where profile.isDue { try? await library.update(profile.id) }
+        for profile in library.profiles where profile.isDue && !library.busy.contains(profile.id) {
+            do {
+                try await library.update(profile.id)
+                note(Notice(.updated, name: profile.name, resource: .subscription))
+            } catch is CancellationError {} catch { note(Notice(.failed, name: profile.name, text: error.localizedDescription, resource: .subscription)) }
+        }
         if library.needsApply { await apply() }
     }
 

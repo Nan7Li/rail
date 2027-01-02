@@ -6,6 +6,7 @@ actor CoreHost {
     static let addresses = (v4: "172.19.0.1", v6: "fdfe:dcba:9876::1", dns: "172.19.0.2", mtu: 4064)
     let client = CoreClient()
     let automation: Automation
+    let notifier: Notifier
     private let usage: Usage
     private let log = SystemLog()
     private let home: URL, port: Int, secret: String
@@ -18,7 +19,13 @@ actor CoreHost {
     private var running: URL { home.appending(path: "running.json") }
 
     /// The Clash interface listens on `port`, the core's own sessions on the one after it.
-    init(home: URL, port: Int, secret: String, setProxy: @escaping @Sendable (Int, [String]) async throws -> Void = { _, _ in }) { self.setProxy = setProxy; self.home = home; self.port = port; self.secret = secret; automation = Automation(client: client, home: home); usage = Usage(client: client, home: home) }
+    init(home: URL, port: Int, secret: String, pace: Notifier.Pace = .init(), post: @escaping Notifier.Post = { _ in false }, setProxy: @escaping @Sendable (Int, [String]) async throws -> Void = { _, _ in }) {
+        (self.setProxy, self.home, self.port, self.secret) = (setProxy, home, port, secret)
+        let notifier = Notifier(client: client, home: home, pace: pace, post: post)
+        self.notifier = notifier
+        automation = Automation(client: client, home: home) { notice in Task { await notifier.record([notice]) } }
+        usage = Usage(client: client, home: home)
+    }
 
     /// `fresh`: the app sends the configuration in a moment. Until then nothing may leave the phone unproxied.
     /// `answered`: DNS servers that the core answers for, beside its own address.
@@ -29,6 +36,7 @@ actor CoreHost {
         guard concord_start(&options) == 0 else { throw CoreSession.Failure(message: "the core did not start") }
         try await client.call("core.hello", CoreClient.hello)
         try await client.call("core.init", ["home": home.path])
+        await notifier.start()
         if !dns.isEmpty { try await client.call("network.update", ["dnsServers": dns]) }
         if fresh { try await client.call("config.apply", ["source": ["fallback": ["reason": "waiting for the app", "host": host]]]) }
         else { try await apply(Data(contentsOf: saved)) }
@@ -51,6 +59,7 @@ actor CoreHost {
 
     func stop() async {
         await automation.stop()
+        await notifier.stop()
         await usage.stop()
         gate?.close()
         _ = try? await client.call("tun.stop")
@@ -108,6 +117,13 @@ actor CoreHost {
         case "rail.setAutomation":
             try await automation.set(JSONSerialization.data(withJSONObject: params), keep: true)
             return [:] as [String: Any]
+        case "rail.notices": return try JSONSerialization.jsonObject(with: JSONEncoder().encode(await notifier.report()))
+        case "rail.setNotices":
+            try await notifier.set(JSONDecoder().decode(Notifier.Options.self, from: JSONSerialization.data(withJSONObject: params)))
+            return [:] as [String: Any]
+        case "rail.clearNotices":
+            await notifier.clear()
+            return [:] as [String: Any]
         case "rail.revert":
             try await automation.revert(params["id"] as? String ?? "")
             return [:] as [String: Any]
@@ -123,6 +139,7 @@ actor CoreHost {
         var kept = selection
         if kept == nil, loaded { kept = ((try? await client.call("config.general")) as? [String: Any])?["selections"] as? [String: String] }
         if let kept { whole["selection"] = kept }
+        await notifier.applying()
         do {
             try await client.call("config.apply", ["source": ["whole": whole]])
             loaded = true

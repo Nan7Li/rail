@@ -45,6 +45,11 @@ targets:
       - path: Tunnel
         excludes: ["*.entitlements"]
       - path: Sources/Core/Routes.swift
+      - path: Sources/Core/Notice.swift
+      - path: Sources/Core/Text.swift
+      # The words of its notifications.
+      - path: Resources
+        excludes: [Assets.xcassets, Engine]
       - path: build/core/geoip.metadb
         buildPhase: resources
       - path: build/core/geosite.dat
@@ -53,6 +58,8 @@ targets:
       path: Generated/Tunnel.plist
       properties:
         CFBundleDisplayName: Rail
+        CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant, zh-Hans, en]
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "9"
         NSExtension:

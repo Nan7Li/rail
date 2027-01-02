@@ -28,6 +28,13 @@ final class LiveTests: XCTestCase {
         XCTAssertEqual(providers.map(\.name), ["ads"])
     }
 
+    func testNotices() async throws {
+        try await api.setNotices([.group, .network])
+        try await api.clearNotices()
+        let report = try await api.notices()
+        XCTAssertEqual(report.kinds, Notice.Kind.allCases); XCTAssertEqual(report.entries, [])
+    }
+
     func testChanges() async throws {
         for node in ["P 1/香港", "DIRECT"] {
             try await api.select(node, in: "Main")

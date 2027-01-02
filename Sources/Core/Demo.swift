@@ -100,6 +100,17 @@ actor Demo: Controlling {
     func automation() -> AutomationStatus { AutomationStatus(events: events, failures: 0, network: "wifi", sceneProblem: "") }
     func setAutomation(_ automation: Automation) {}
     func revert(_ event: String) { for index in events.indices where events[index].id == event { events[index].reverted = true } }
+    private var notes: [Notice] = {
+        func ago(_ minutes: Double) -> Date { .now.addingTimeInterval(-minutes * 60) }
+        var all = [Notice(.switched, name: "自動選擇", from: "香港 01", to: "香港 02", at: ago(4)), Notice(.network, to: "cellular", at: ago(26)),
+                   Notice(.script, name: "簽到", text: "今天已經簽到，獲得 5 點。", at: ago(95)), Notice(.failover, name: "默認代理", from: "英國 01", to: "香港 02", at: ago(180)),
+                   Notice(.failed, name: "streaming", text: "timed out", resource: .rules, at: ago(1500)), Notice(.updated, name: "示範訂閱", resource: .subscription, at: ago(1520))]
+        all[0].count = 3; all[0].told = true; all[2].told = true
+        return all
+    }()
+    func notices() -> NoticeReport { NoticeReport(entries: notes, kinds: Notice.Kind.allCases) }
+    func setNotices(_ on: Set<Notice.Kind>) {}
+    func clearNotices() { notes = [] }
     nonisolated func tailscale() -> AsyncThrowingStream<TailscaleStatus, Error> { AsyncThrowingStream { $0.yield(Self.tailnet()) } }
     private static func tailnet() -> TailscaleStatus {
         func device(_ name: String, _ address: String, exit: Bool = false) -> TailscaleStatus.Device { .init(id: name, name: name, addrs: [address], online: name != "nas", exitOption: exit, os: name == "macbook" ? "macOS" : "linux", lastSeen: Int(Date.now.timeIntervalSince1970 - 7200) * 1000, routes: exit ? ["192.168.8.0/24"] : []) }
